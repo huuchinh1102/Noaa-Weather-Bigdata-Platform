@@ -9,7 +9,10 @@ env/
 
 # Data & Logs (Tuyệt đối không push data NOAA lên GitHub)
 *.csv
+!docs/experiment_results/*.csv
 *.gz
+*.tar.gz
+*.tgz
 *.parquet
 *.orc
 *.avro
@@ -19,6 +22,7 @@ raw_data/
 spark-warehouse/
 metastore_db/
 derby.log
+BDSP_6_Project_Topics_*.pdf
 
 # IDE & OS
 .vscode/

@@ -1,56 +1,57 @@
-# 📋 Bảng Phân Chia Công Việc & Ước Lượng Thời Gian (12 Tuần)
+# 📋 Kế hoạch Triển khai 7 Ngày (Speedrun) & Phân chia Công việc 3 Thành viên
 
-> **Quy ước ước lượng:** Mỗi thành viên dành trung bình **8–12 giờ/tuần** cho đồ án.  
-> **Thành viên:** **Chính** (Lead - Infra/Storage/Experiments), **Đăng** (Ingestion/ETL/Data Quality), **Tuấn** (Analytics/Trino/Dashboard).
-
----
-
-## Giai đoạn 1: Khảo sát, Thiết kế & Hạ tầng (Tuần 1 – Tuần 4)
-
-| Tuần | Mã Task | Công việc cụ thể | Phụ trách | Đầu ra bắt buộc (Deliverables) | Thời gian dự kiến |
-| :---: | :---: | :--- | :---: | :--- | :---: |
-| **W1** | `T1.1` | Tải mẫu dữ liệu NOAA Global Hourly + `isd-history.csv`, đọc tài liệu định dạng cột & cờ chất lượng của NOAA. | Cả nhóm | Ghi chú cấu trúc cột và thống nhất phạm vi năm/trạm (đạt ~30-60GB). | 4h / người |
-| **W1** | `T1.2` | Khởi tạo GitHub Repo, thiết lập Kanban Board và phân quyền. | **Chính** | Repo hoàn chỉnh + Issues trên GitHub Projects. | 2h |
-| **W2** | `T2.1` | Vẽ sơ đồ kiến trúc chi tiết trên K8s, ước lượng dung lượng lưu trữ (Raw vs Parquet vs Iceberg). | **Chính** | `docs/architecture_diagram.png` & bảng ước lượng tài nguyên. | 6h |
-| **W2** | `T2.2` | Thiết kế Data Model (Schema tầng Raw, Silver/Curated, Gold) & danh sách cờ chất lượng cần lọc. | **Đăng** | Bản nháp Schema & quy tắc chuẩn hóa đơn vị đo. | 6h |
-| **W2** | `T2.3` | Đặc tả chi tiết 5 bài toán phân tích (công thức tính anomaly baseline, định nghĩa extreme events). | **Tuấn** | Tài liệu đặc tả công thức toán/thống kê cho 5 câu hỏi phân tích. | 6h |
-| **W3-4** | `T3.1` | Dựng cụm Kubernetes, triển khai MinIO (tạo bucket `raw`, `warehouse`) và Spark Operator/Cluster + Iceberg Catalog. | **Chính** | Manifest trong `k8s/minio/`, `k8s/spark/`, `k8s/iceberg-catalog/` chạy thực tế. | 16h |
-| **W3-4** | `T3.2` | Viết script tải tự động dữ liệu NOAA bulk files theo năm và đẩy thẳng vào MinIO (`s3a://raw/noaa/`). | **Đăng** | Code trong `ingestion/download_noaa.py` + Dockerfile/Airflow DAG. | 14h |
-| **W3-4** | `T3.3` | Triển khai thử nghiệm Trino và Apache Superset trên K8s (chạy với dữ liệu mẫu). | **Tuấn** | Manifest trong `k8s/trino/` và `k8s/superset/`. | 12h |
+> **Tài liệu hợp đồng kỹ thuật bắt buộc:** [INTERFACE_CONTRACT.md](INTERFACE_CONTRACT.md) | [data_cleaning_policy.md](data_cleaning_policy.md) | [architecture_decisions.md](architecture_decisions.md)  
+> **Phân công vai trò:**
+> - **Chính (Infra / Storage / Benchmarks Lead):** Kubernetes (Kind 1+4), MinIO, Iceberg REST Catalog, Partitioning & 5 System Experiments.
+> - **Đăng (Ingestion / Data Quality / ETL):** K8s Download Jobs, NOAA Raw Consolidation, Spark ETL (Parse, QC Flags, Broadcast Join, Data Quality Report).
+> - **Tuấn (Analytics / Serving / BI):** Geohash & Macro-Region helpers, Gold Aggregation & Anomalies, Trino 5 SQL Queries, Apache Superset Dashboard.
 
 ---
 
-## Giai đoạn 2: Làm sạch Dữ liệu & Xử lý Phân tán với Spark (Tuần 5 – Tuần 7)
+## 1. Chiến lược Làm việc Song song (Zero-Blocking Parallelism)
 
-| Tuần | Mã Task | Công việc cụ thể | Phụ trách | Đầu ra bắt buộc (Deliverables) | Thời gian dự kiến |
-| :---: | :---: | :--- | :---: | :--- | :---: |
-| **W5** | `T5.1` | Viết tài liệu chính thức về Data Cleaning Policy (xử lý mã missing `9999`, cờ chất lượng NOAA, chuẩn hóa đơn vị °C, m/s, mm). | **Đăng** | Hoàn thiện file `docs/data_cleaning_policy.md`. | 8h |
-| **W5** | `T5.2` | Thiết kế DDL cho các bảng Apache Iceberg (bảng Curated chính và các bảng phục vụ so sánh Partitioning). | **Chính** | Script khởi tạo bảng Iceberg trong `spark-jobs/common/`. | 8h |
-| **W5** | `T5.3` | Viết hàm tính chỉ số không gian (Geohash hoặc H3 index từ tọa độ `lat`/`lon` của trạm đo) để tích hợp vào ETL. | **Tuấn** | Module UDF/hàm xử lý không gian trong `spark-jobs/common/`. | 6h |
-| **W6-7** | `T6.1` | Viết Spark ETL Job chính: Đọc Raw từ MinIO $\rightarrow$ Parse & Lọc cờ chất lượng $\rightarrow$ Broadcast Join với Station Metadata $\rightarrow$ Ghi ra Parquet & Iceberg. | **Đăng** | `spark-jobs/etl/raw_to_parquet.py` và `raw_to_iceberg.py`. | 18h |
-| **W6-7** | `T6.2` | Viết Spark Job tạo các bảng Iceberg với 3 kiểu Partitioning: (1) `year/month`, (2) `year/month/region` (hoặc `h3`), (3) Over-partitioned table. | **Chính** | `spark-jobs/experiments/partition_layouts.py`. | 14h |
-| **W6-7** | `T6.3` | Viết Spark Batch Aggregation Job tính toán thống kê theo mùa, baseline lịch sử của từng trạm và phát hiện dị thường (Anomalies). | **Tuấn** | `spark-jobs/analytics/seasonal_anomalies.py`. | 16h |
+Để hoàn thành toàn bộ đồ án trong **7 ngày**, 3 thành viên **không chờ nhau theo kiểu tuần tự**:
+- **Chính** dựng cụm K8s (`kind` + MinIO + Postgres + Iceberg REST + Spark) trên máy chính (i7-13650HX, 24 GB RAM, lưu dữ liệu sang ổ `D:` còn ~162 GB trống).
+- **Ngay từ Ngày 1–2**, **Đăng** và **Tuấn** đọc [INTERFACE_CONTRACT.md](INTERFACE_CONTRACT.md), tải vài file CSV mẫu nhỏ (~50 MB) từ NOAA về máy cá nhân để viết và unit-test code PySpark / Trino SQL độc lập trên nhánh `feat/<ten>-<task>` của mình. Khi hạ tầng K8s của Chính lên xong là ghép vào chạy ngay trên 20–50 GB dữ liệu.
 
 ---
 
-## Giai đoạn 3: Tầng Serving (Trino) & Dashboard (Tuần 8 – Tuần 9)
+## 2. Lộ trình Chi tiết 7 Ngày (Ánh xạ chuẩn 12 Tuần học phần)
 
-| Tuần | Mã Task | Công việc cụ thể | Phụ trách | Đầu ra bắt buộc (Deliverables) | Thời gian dự kiến |
-| :---: | :---: | :--- | :---: | :--- | :---: |
-| **W8** | `T8.1` | Kết nối Trino với Iceberg Catalog trên MinIO, viết và tối ưu hóa 5 nhóm truy vấn SQL bắt buộc. | **Tuấn** | 5 file SQL trong `serving-analytics/trino_queries/`. | 12h |
-| **W8** | `T8.2` | Hỗ trợ Tuấn tinh chỉnh cấu hình Memory/Worker của Trino & Spark trên K8s để truy vấn quét dữ liệu lớn không bị OOM. | **Chính** | Cấu hình K8s tối ưu cho Trino & Spark. | 6h |
-| **W8** | `T8.3` | Kiểm tra chất lượng dữ liệu đầu ra trên bảng Iceberg (đối chiếu số bản ghi bị lọc bỏ do cờ lỗi để đưa vào báo cáo). | **Đăng** | Bảng thống kê Data Quality (tỷ lệ missing/bad quality flags). | 6h |
-| **W9** | `T9.1` | Xây dựng Dashboard trên Superset/Grafana: biểu đồ độ phủ trạm, phân phối nhiệt/mưa, cực trị và bản đồ Spatio-Temporal. | **Tuấn** | Dashboard hoạt động + export file cấu hình vào `dashboard_exports/`. | 12h |
-| **W9** | `T9.2` | Chạy kiểm thử luồng End-to-End từ lúc tải dữ liệu $\rightarrow$ Spark ETL $\rightarrow$ Iceberg $\rightarrow$ Trino $\rightarrow$ Dashboard. | **Chính & Đăng** | Pipeline chạy thông suốt không lỗi. | 8h |
+| Ngày | Ánh xạ Milestone (W1–W12) | Task Chính (**Chính** — `feat/chinh-*`) | Task Đăng (**Đăng** — `feat/dang-*`) | Task Tuấn (**Tuấn** — `feat/tuan-*`) |
+| :---: | :---: | :--- | :--- | :--- |
+| **Ngày 1** | **W1–W2** | `feat/chinh-k8s-infra`: Khóa Contract & ADR; cấu hình WSL2 (`16–18 GB` RAM) & chuyển Docker data sang ổ `D:\`; cài `kind` + `helm`; viết manifest `k8s/kind/`, `k8s/namespaces/`, `k8s/minio/`, `k8s/iceberg-catalog/`. | `feat/dang-noaa-sample-check`: Tải mẫu 2–3 trạm NOAA CSV + `isd-history.csv`; kiểm tra thực tế cấu trúc chuỗi `TMP`, `DEW`, `WND`, `SLP`, `AA1`, `REPORT_TYPE`; xác nhận logic parse theo `data_cleaning_policy.md`. | `feat/tuan-spatial-analytics-spec`: Viết helper `geohash_4` + mapping `country_code -> region` trong `spark-jobs/common/spatial_utils.py`; chốt công thức SQL & Z-score baseline trong `serving-analytics/`. |
+| **Ngày 2** | **W3–W4** | `feat/chinh-k8s-infra`: Dựng cụm Kind (`1 control-plane + 4 workers`), deploy MinIO (3 bucket `raw`, `warehouse`, `benchmarks`) + Postgres + Iceberg REST; kiểm tra RBAC cho `spark-submit --master k8s://`. | `feat/dang-ingestion-pipeline`: Viết `ingestion/download_noaa.py`, `ingestion/Dockerfile` & `k8s/ingestion/job.yaml` tải `isd-history.csv` + `.tar.gz` theo năm, giải nén & gom cụm `.csv.gz` (~64–128 MB) lên MinIO `s3a://raw/`. Chạy test với **1 năm (`2023`)**. | `feat/tuan-serving-k8s`: Chuẩn bị manifest `k8s/trino/` (kết nối Iceberg REST Catalog) & `k8s/superset/` (kèm driver `trino`); viết sẵn khung `spark-jobs/common/spark_session.py` + `ddl.py` (phối hợp Chính). |
+| **Ngày 3** | **W5–W6** | `feat/chinh-spark-k8s`: Hỗ trợ chạy & tinh chỉnh tài nguyên Spark Executor trên K8s (`spark/`); kéo bổ sung dữ liệu NOAA đủ các mốc `5 GB → 20 GB → 50 GB` lên MinIO `raw`. | `feat/dang-spark-etl`: Viết `spark-jobs/etl/raw_to_parquet.py` và `raw_to_iceberg.py` (đọc `raw`, lọc `SOD/SOM`, parse composite fields, kiểm tra kép sentinel+QC+bounds, Broadcast Join `isd-history.csv`, ghi `iceberg.silver.stations` & `weather_observations`). | `feat/tuan-gold-analytics`: Viết `spark-jobs/analytics/seasonal_anomalies.py` tính 5 bảng `iceberg.gold.*` (`station_monthly_stats`, `seasonal_regional_stats`, `station_climatology_baseline`, `station_anomalies`, `extreme_events_summary`). |
+| **Ngày 4** | **W7–W8** | `feat/chinh-partition-layouts`: Viết `spark-jobs/experiments/partition_layouts.py` tạo 4 bảng thử nghiệm `iceberg.exp.*` (`ym`, `ym_region`, `ym_spatial`, `overpartitioned`) và chạy kiểm chứng với dữ liệu thật. | `feat/dang-dq-report`: Chạy full ETL trên tập dữ liệu lớn (20–50 GB); xuất thống kê chất lượng dữ liệu ra `docs/experiment_results/data_quality_summary.csv` & viết `docs/data_quality_report.md`. | `feat/tuan-trino-queries`: Deploy Trino lên K8s; viết và chạy kiểm chứng 5 câu SQL bắt buộc trong `serving-analytics/trino_queries/` (`01_` đến `05_`), đảm bảo quét dữ liệu lớn `silver` đúng yêu cầu đề bài. |
+| **Ngày 5** | **W9** | `feat/chinh-e2e-verify`: Phối hợp kiểm thử luồng End-to-End từ Ingestion → Spark ETL → Iceberg → Trino → Superset; xử lý OOM / tuning memory K8s. | `feat/dang-e2e-verify`: Đối soát số liệu giữa tầng `raw`, `silver`, `gold` và hỗ trợ hoàn thiện dữ liệu phục vụ dashboard. | `feat/tuan-superset-dashboard`: Deploy Superset trên K8s; dựng Dashboard (độ phủ trạm, phân phối nhiệt/mưa, cực trị, bảng xếp hạng dị thường, **bản đồ Spatio-Temporal Deck.gl**); export vào `serving-analytics/dashboard_exports/`. |
+| **Ngày 6** | **W10–W11** | `feat/chinh-benchmarks`: Viết & chạy tự động bộ 5 script trong `benchmarks/`:<br>• `01_storage_comparison.sh` (Raw vs Parquet vs Iceberg)<br>• `02_partitioning_benchmark.sh` (kèm `EXPLAIN ANALYZE`)<br>• `03_scale_out_test.sh` (`1 → 2 → 4` workers)<br>• `04_data_scale_test.sh` (`5 → 20 → 50 GB`)<br>• `05_fault_tolerance_test.sh` (`kubectl delete pod` giữa chừng + chụp Spark UI DAG). | `feat/dang-benchmark-support`: Hỗ trợ chạy & kiểm tra tính toàn vẹn số dòng sau khi test Fault Tolerance; tổng hợp bảng số liệu Raw vs Parquet vs Iceberg và Data Scale. | `feat/tuan-benchmark-support`: Chạy benchmark truy vấn trên 4 bảng `iceberg.exp.*` bằng Trino, trích xuất `EXPLAIN ANALYZE` (latency, files/bytes scanned) lưu vào `docs/experiment_results/`. |
+| **Ngày 7** | **W12** | `feat/chinh-final-docs`: Vẽ `docs/architecture_diagram.png`; vẽ biểu đồ kết quả thí nghiệm; rà soát `README.md` (Reproducible Setup Guide); chuẩn bị kịch bản Demo trực tiếp (15–20 phút). | `feat/dang-final-docs`: Hoàn thiện phần Ingestion & Data Quality trong báo cáo kỹ thuật và slide thuyết trình. | `feat/tuan-final-docs`: Hoàn thiện phần Spatio-Temporal Analytics, Trino & ảnh chụp Superset Dashboard trong báo cáo và slide. |
 
 ---
 
-## Giai đoạn 4: Thực nghiệm Hệ thống (Benchmarks) & Báo cáo (Tuần 10 – Tuần 12)
+## 3. Danh mục Đầu ra Bắt buộc (Deliverables Checklist theo Đề bài PDF)
 
-| Tuần | Mã Task | Công việc cụ thể | Phụ trách | Đầu ra bắt buộc (Deliverables) | Thời gian dự kiến |
-| :---: | :---: | :--- | :---: | :--- | :---: |
-| **W10** | `T10.1` | **Thí nghiệm 1 & 2 (Storage & Partitioning):** Đo dung lượng, thời gian ETL, tốc độ quét và Query Latency giữa Raw vs Parquet vs Iceberg và giữa các kiểu Partition (trích xuất `EXPLAIN ANALYZE`). | **Chính & Tuấn** | Bảng số liệu + biểu đồ so sánh + log Execution Plan trong `docs/experiment_results/`. | 12h |
-| **W10** | `T10.2` | **Thí nghiệm 3 & 4 (Scale-out & Data Scale):** Chạy job tổng hợp trên $1 \rightarrow 2 \rightarrow 4$ Spark workers và trên các mốc dung lượng $5\text{GB} \rightarrow 20\text{GB} \rightarrow 50\text{GB}$. Đo Runtime, Speedup, CPU/RAM. | **Chính & Đăng** | Script `benchmarks/run_scale_out_test.sh` + Biểu đồ Speedup/Throughput. | 12h |
-| **W11** | `T11.1` | **Thí nghiệm 5 (Fault Tolerance):** Chạy job nặng trên 4 workers, dùng `kubectl delete pod` xóa 1 Spark executor giữa chừng. Thu thập Spark UI DAG, thời gian phục hồi và kiểm tra tính nhất quán dữ liệu. | **Chính** | Script `benchmarks/kill_worker_fault_test.sh` + Ảnh chụp Spark UI Stages retry + Phân tích. | 10h |
-| **W11** | `T11.2` | Tổng hợp toàn bộ số liệu thực nghiệm, vẽ biểu đồ chuẩn bị cho báo cáo cuối kỳ. | **Đăng & Tuấn** | Bộ biểu đồ đánh giá hiệu năng hệ thống. | 8h |
-| **W12** | `T12.1` | Viết Báo cáo kỹ thuật cuối kỳ, hoàn thiện hướng dẫn cài đặt (Reproducible Setup Guide), làm Slide và tập duyệt Demo (15-20 phút). | Cả nhóm | Báo cáo PDF, Slide thuyết trình, Kịch bản Demo trực tiếp. | 10h / người |
+| Hạng mục theo PDF (Trang 2, 13, 14) | File / Thư mục tương ứng trong Repo | Phụ trách chính |
+| :--- | :--- | :---: |
+| Deployment configuration (K8s) | `k8s/kind/`, `k8s/namespaces/`, `k8s/minio/`, `k8s/iceberg-catalog/`, `k8s/ingestion/`, `k8s/spark/`, `k8s/trino/`, `k8s/superset/` | **Chính** |
+| Architecture diagram & justification | `docs/architecture_diagram.png`, `docs/architecture_decisions.md`, `docs/INTERFACE_CONTRACT.md` | **Chính** |
+| Automated ingestion & raw preservation | `ingestion/download_noaa.py`, `ingestion/Dockerfile`, `k8s/ingestion/job.yaml` | **Đăng** |
+| Documented cleaning policy & NOAA QC report | `docs/data_cleaning_policy.md`, `docs/data_quality_report.md`, `docs/experiment_results/data_quality_summary.csv` | **Đăng** |
+| Spark ETL & Curated Iceberg/Parquet storage | `spark-jobs/common/`, `spark-jobs/etl/raw_to_parquet.py`, `spark-jobs/etl/raw_to_iceberg.py` | **Đăng** |
+| Partitioning comparison & Spark jobs | `spark-jobs/experiments/partition_layouts.py` | **Chính** |
+| Spatio-temporal analytics & Trino SQL | `spark-jobs/analytics/seasonal_anomalies.py`, `serving-analytics/trino_queries/01..05_*.sql` | **Tuấn** |
+| Interactive Dashboard & Spatio-temporal map | `serving-analytics/dashboard_exports/` | **Tuấn** |
+| 5 System Experiments & logs (`EXPLAIN ANALYZE`, Spark UI) | `benchmarks/01..05_*.sh`, `docs/experiment_results/` | **Chính** (cả nhóm hỗ trợ) |
+| Reproducible setup guide, Report & 15–20 min Demo | `README.md`, báo cáo cuối kỳ & slide | **Cả nhóm** |
+
+---
+
+## 4. Ánh xạ 12 Tuần Chính thức (Để ghi vào Báo cáo học phần)
+
+- **W1–W2:** Chốt bài toán, khảo sát dữ liệu NOAA ISD, khóa hợp đồng kỹ thuật (`INTERFACE_CONTRACT.md`), kiến trúc K8s (`architecture_decisions.md`), kế hoạch thực nghiệm.
+- **W3–W4:** Dựng cụm Kind K8s + MinIO + Iceberg REST Catalog, pipeline K8s Ingestion tự động & lưu tầng Raw bất biến.
+- **W5–W7:** Chính sách làm sạch (`data_cleaning_policy.md`), Spark ETL (Parse, QC flags, Broadcast Join `isd-history.csv`), thiết kế 4 layout Partition và bảng Gold Analytics.
+- **W8–W9:** Tầng Serving Trino với 5 nhóm truy vấn Spatio-Temporal bắt buộc, Superset Dashboard và kiểm thử End-to-End.
+- **W10–W11:** Chạy đủ 5 thực nghiệm hệ thống (Storage, Partitioning, Scale-out `1→2→4`, Data Scale `5→20→50 GB`, Fault Tolerance `kubectl delete pod`).
+- **W12:** Hoàn thiện báo cáo kỹ thuật, đóng gói hướng dẫn tái lập (`README.md`) và Demo thuyết trình 15–20 phút.
