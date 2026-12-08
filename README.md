@@ -2,7 +2,7 @@
 
 > **Học phần:** Big Data Storage and Processing — SoICT, HUST  
 > **Chủ đề:** Project 6 — Global Weather and Extreme-Event Data Platform  
-> **Quy mô nhóm:** 3 sinh viên | **Kế hoạch triển khai:** [7-Day Speedrun & Work Breakdown](docs/WORK_BREAKDOWN_AND_ESTIMATES.md)  
+> **Quy mô nhóm:** 3 sinh viên | **Kế hoạch triển khai:** [Kế hoạch Triển khai 8 Tuần & Phân chia Công việc](docs/WORK_BREAKDOWN_AND_ESTIMATES.md)  
 > **Hợp đồng kỹ thuật (Single Source of Truth):** [INTERFACE_CONTRACT.md](docs/INTERFACE_CONTRACT.md)
 
 ---
@@ -74,7 +74,7 @@ Noaa-Weather-Bigdata-Platform/
 │   ├── INTERFACE_CONTRACT.md                 # Hợp đồng kỹ thuật: Versions, Endpoints, S3 Paths, Schemas
 │   ├── architecture_decisions.md             # ADR giải trình lựa chọn kiến trúc & đánh đổi
 │   ├── data_cleaning_policy.md               # Chính sách parse NOAA composite fields, QC flags & sanity bounds
-│   ├── WORK_BREAKDOWN_AND_ESTIMATES.md       # Kế hoạch Speedrun 7 ngày & ánh xạ 12 tuần cho 3 thành viên
+│   ├── WORK_BREAKDOWN_AND_ESTIMATES.md       # Kế hoạch triển khai 8 tuần cho 3 thành viên
 │   ├── data_quality_report.md                # Báo cáo thống kê chất lượng dữ liệu đầu ra (Đăng)
 │   ├── architecture_diagram.png              # Sơ đồ kiến trúc hệ thống (Chính)
 │   └── experiment_results/                   # Log, bảng CSV số liệu, EXPLAIN ANALYZE & biểu đồ benchmark
@@ -131,7 +131,7 @@ Noaa-Weather-Bigdata-Platform/
 
 ---
 
-## 7. Danh mục Phân tích, Thực nghiệm & Lộ trình 12 Tuần
+## 7. Danh mục Phân tích, Thực nghiệm & Lộ trình 8 Tuần
 
 ### 7.1. Mandatory Analytics (5 bài toán phân tích)
 1. Độ phủ trạm quan trắc theo thời gian; phân phối nhiệt độ và lượng mưa.
@@ -147,10 +147,12 @@ Noaa-Weather-Bigdata-Platform/
 4. **Data Scale:** Lặp lại thực nghiệm với quy mô dữ liệu tăng dần (`5 GB → 20 GB → 50 GB`).
 5. **Fault Tolerance:** Chủ động xóa (`kubectl delete pod`) 1 Spark executor khi đang chạy job nặng; thu thập Spark UI DAG stages retry, thời gian phục hồi và xác minh tính nhất quán dữ liệu Iceberg.
 
-### 7.3. Milestones (12 Tuần học phần — Thực hiện tập trung trong 7 Ngày)
-- [x] **W1–W2 (Ngày 1):** Chốt đề tài, khảo sát NOAA ISD, khóa `INTERFACE_CONTRACT.md`, `architecture_decisions.md`, `data_cleaning_policy.md` & kế hoạch 7 ngày.
-- [ ] **W3–W4 (Ngày 2):** Dựng cụm Kind K8s (`1+4`), MinIO, Iceberg REST Catalog, pipeline Ingestion tự động & lưu trữ tầng Raw.
-- [ ] **W5–W7 (Ngày 3–4):** Spark ETL (parse NOAA, QC flags, Broadcast Join `isd-history.csv`), tạo 4 bảng Partition & bảng Gold Analytics; xuất Data Quality Report.
-- [ ] **W8–W9 (Ngày 4–5):** Triển khai Trino + 5 câu truy vấn bắt buộc, xây dựng Superset Dashboard & kiểm thử End-to-End.
-- [ ] **W10–W11 (Ngày 6):** Chạy đủ 5 kịch bản Benchmarks (Storage, Partitioning, Scale-out, Data Scale, Fault Tolerance).
-- [ ] **W12 (Ngày 7):** Hoàn thiện sơ đồ kiến trúc, biểu đồ thực nghiệm, hướng dẫn tái lập (`README.md`), báo cáo & tập duyệt Demo 15–20 phút.
+### 7.3. Milestones (Lộ trình 8 Tuần)
+- [x] **Tuần 1:** Chốt đề tài, khảo sát NOAA ISD & `isd-history.csv`, khóa `INTERFACE_CONTRACT.md`, `architecture_decisions.md`, `data_cleaning_policy.md` & chuẩn bị repo.
+- [ ] **Tuần 2:** Cấu hình WSL2 + ổ đĩa lưu trữ, dựng cụm Kind K8s (`1+4`), MinIO, Postgres + Iceberg REST Catalog & RBAC cho Spark on K8s.
+- [ ] **Tuần 3:** Xây dựng & chạy K8s Ingestion Jobs tải `isd-history.csv` + `.tar.gz` theo năm & gom cụm `.csv.gz` lên MinIO `s3a://raw/` (test 1 năm rồi mở rộng `5 → 20 → 50 GB`).
+- [ ] **Tuần 4:** Chạy Spark ETL (`raw_to_parquet.py`, `raw_to_iceberg.py`) tạo `iceberg.silver.*` và xuất Data Quality Report.
+- [ ] **Tuần 5:** Tạo 4 bảng thử nghiệm Partitioning (`iceberg.exp.*`) và chạy Spark Analytics tạo 5 bảng `iceberg.gold.*`.
+- [ ] **Tuần 6:** Triển khai Trino & Superset trên K8s, hoàn thiện 5 truy vấn SQL bắt buộc, dựng Dashboard Spatio-Temporal & kiểm thử End-to-End.
+- [ ] **Tuần 7:** Chạy đủ 5 kịch bản Benchmarks (Storage, Partitioning + `EXPLAIN ANALYZE`, Scale-out `1→2→4`, Data Scale `5→20→50 GB`, Fault Tolerance `kubectl delete pod`).
+- [ ] **Tuần 8:** Hoàn thiện sơ đồ kiến trúc, biểu đồ thực nghiệm, hướng dẫn tái lập (`README.md`), báo cáo kỹ thuật, slide & tập duyệt Demo 15–20 phút.
