@@ -1,0 +1,8 @@
+# Copy file nay thanh C:\Users\Lenovo\.wslconfig roi chay `wsl --shutdown`
+# Truoc khi khoi dong lai Docker Desktop (tong RAM may = 24 GB)
+[wsl2]
+memory=16GB
+processors=12
+swap=4GB
+swapFile=D:\\noaa-bigdata-storage\\wsl-swap.vhdx
+localhostForwarding=true
