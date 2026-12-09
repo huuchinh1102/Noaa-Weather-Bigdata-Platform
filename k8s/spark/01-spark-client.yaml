@@ -1,0 +1,125 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: spark-defaults-conf
+  namespace: noaa-platform
+data:
+  spark-defaults.conf: |
+    spark.master                                       k8s://https://kubernetes.default.svc
+    spark.kubernetes.namespace                         noaa-platform
+    spark.kubernetes.authenticate.driver.serviceAccountName spark-sa
+    spark.kubernetes.container.image                   noaa-spark:3.5.3
+    spark.kubernetes.container.image.pullPolicy        IfNotPresent
+
+    # Mount shared spark-jobs folder across driver and all executors
+    spark.kubernetes.driver.volumes.hostPath.spark-jobs.mount.path     /opt/spark/jobs
+    spark.kubernetes.driver.volumes.hostPath.spark-jobs.mount.readOnly true
+    spark.kubernetes.driver.volumes.hostPath.spark-jobs.options.path   /mnt/spark-jobs
+    spark.kubernetes.executor.volumes.hostPath.spark-jobs.mount.path   /opt/spark/jobs
+    spark.kubernetes.executor.volumes.hostPath.spark-jobs.mount.readOnly true
+    spark.kubernetes.executor.volumes.hostPath.spark-jobs.options.path /mnt/spark-jobs
+
+    # Default executor sizing (override via --conf for 1 -> 2 -> 4 scale-out benchmarks)
+    spark.dynamicAllocation.enabled                    false
+    spark.executor.instances                           2
+    spark.executor.cores                               2
+    spark.executor.memory                              2g
+    spark.driver.memory                                1536m
+    spark.driver.bindAddress                           0.0.0.0
+
+    # Apache Iceberg REST Catalog + Extensions
+    spark.sql.extensions                               org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions
+    spark.sql.defaultCatalog                           iceberg
+    spark.sql.catalog.iceberg                          org.apache.iceberg.spark.SparkCatalog
+    spark.sql.catalog.iceberg.type                     rest
+    spark.sql.catalog.iceberg.uri                      http://iceberg-rest.noaa-platform.svc.cluster.local:8181
+    spark.sql.catalog.iceberg.warehouse                s3://warehouse/
+    spark.sql.catalog.iceberg.io-impl                  org.apache.iceberg.aws.s3.S3FileIO
+    spark.sql.catalog.iceberg.s3.endpoint              http://minio.noaa-platform.svc.cluster.local:9000
+    spark.sql.catalog.iceberg.s3.path-style-access     true
+    spark.sql.catalog.iceberg.s3.access-key-id         minioadmin
+    spark.sql.catalog.iceberg.s3.secret-access-key     minioadmin123
+    spark.sql.catalog.iceberg.client.region            us-east-1
+
+    # MinIO S3A for Raw CSV & Plain Parquet
+    spark.hadoop.fs.s3a.endpoint                       http://minio.noaa-platform.svc.cluster.local:9000
+    spark.hadoop.fs.s3a.access.key                     minioadmin
+    spark.hadoop.fs.s3a.secret.key                     minioadmin123
+    spark.hadoop.fs.s3a.path.style.access              true
+    spark.hadoop.fs.s3a.impl                           org.apache.hadoop.fs.s3a.S3AFileSystem
+    spark.hadoop.fs.s3a.connection.ssl.enabled         false
+    spark.hadoop.fs.s3a.aws.credentials.provider       org.apache.hadoop.fs.s3a.SimpleAWSCredentialsProvider
+
+    # AWS SDK region env for Iceberg S3FileIO
+    spark.kubernetes.driverEnv.AWS_REGION              us-east-1
+    spark.kubernetes.executorEnv.AWS_REGION            us-east-1
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: spark-client
+  namespace: noaa-platform
+  labels:
+    app: spark-client
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: spark-client
+  template:
+    metadata:
+      labels:
+        app: spark-client
+    spec:
+      serviceAccountName: spark-sa
+      containers:
+        - name: spark-client
+          image: noaa-spark:3.5.3
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "-c", "sleep infinity"]
+          envFrom:
+            - secretRef:
+                name: minio-secret
+          env:
+            - name: AWS_REGION
+              value: "us-east-1"
+          ports:
+            - containerPort: 4040
+              name: spark-ui
+          volumeMounts:
+            - name: spark-conf
+              mountPath: /opt/spark/conf/spark-defaults.conf
+              subPath: spark-defaults.conf
+            - name: spark-jobs
+              mountPath: /opt/spark/jobs
+              readOnly: true
+          resources:
+            requests:
+              memory: "512Mi"
+              cpu: "250m"
+            limits:
+              memory: "2560Mi"
+              cpu: "1500m"
+      volumes:
+        - name: spark-conf
+          configMap:
+            name: spark-defaults-conf
+        - name: spark-jobs
+          hostPath:
+            path: /mnt/spark-jobs
+            type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: spark-ui
+  namespace: noaa-platform
+spec:
+  type: NodePort
+  selector:
+    app: spark-client
+  ports:
+    - name: spark-ui
+      port: 4040
+      targetPort: 4040
+      nodePort: 30040
