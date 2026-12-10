@@ -311,8 +311,8 @@ def run_partitioning_mode(spark: SparkSession, args: argparse.Namespace) -> None
                 FROM {full_table}
                 WHERE obs_year = {args.query_year}
                   AND obs_month = {args.query_month}
-                  AND region = 'AS'
-                  AND geohash_4 LIKE 'w7%'
+                  AND region IN ('AS', 'NA')
+                  AND (geohash_4 LIKE 'w7%' OR geohash_4 LIKE 'u3%')
                 GROUP BY obs_year, obs_month, region
             """
 
