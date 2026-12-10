@@ -10,7 +10,7 @@
 | Thành phần | Image / Phiên bản khóa cứng | Ghi chú triển khai |
 | :--- | :--- | :--- |
 | **Kubernetes** | `Kind v1.30+` (`kindest/node:v1.30.6`) | Cụm `1 control-plane + 4 workers`. Lưu trữ volume đặt trên ổ đĩa trống lớn (`D:\`). |
-| **Object Storage** | `minio/minio:RELEASE.2024-10-13T13-34-11Z` | S3-compatible storage (dùng kèm `minio/mc` để khởi tạo bucket tự động). |
+| **Object Storage** | `pgsty/minio:latest` | S3-compatible storage (dùng kèm `pgsty/mc:latest`; mirror tương thích 100% do Docker Hub đã gỡ repo `minio/minio` chính thức). |
 | **Catalog Backend DB** | `postgres:16-alpine` | Lưu trữ metadata cho Iceberg REST Catalog. |
 | **Iceberg REST Catalog** | `tabulario/iceberg-rest:1.6.0` | Kết nối với `iceberg-spark-runtime-3.5_2.12:1.6.1`. |
 | **Distributed Processing** | `apache/spark:3.5.3-python3` | Native Spark on Kubernetes (`spark-submit --master k8s://...`). |
