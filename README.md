@@ -156,3 +156,51 @@ Noaa-Weather-Bigdata-Platform/
 - [ ] **Tuần 6:** Triển khai Trino & Superset trên K8s, hoàn thiện 5 truy vấn SQL bắt buộc, dựng Dashboard Spatio-Temporal & kiểm thử End-to-End.
 - [ ] **Tuần 7:** Chạy đủ 5 kịch bản Benchmarks (Storage, Partitioning + `EXPLAIN ANALYZE`, Scale-out `1→2→4`, Data Scale `5→20→50 GB`, Fault Tolerance `kubectl delete pod`).
 - [ ] **Tuần 8:** Hoàn thiện sơ đồ kiến trúc, biểu đồ thực nghiệm, hướng dẫn tái lập (`README.md`), báo cáo kỹ thuật, slide & tập duyệt Demo 15–20 phút.
+
+---
+
+## 8. Chạy pipeline Ingestion & Silver ETL (Đăng)
+
+### 8.1. Ingestion NOAA
+
+Build image và nạp vào Kind, sau đó chạy Job mẫu năm 2023:
+
+```bash
+docker build -t noaa-ingestion:latest ingestion/
+kind load docker-image noaa-ingestion:latest --name noaa-platform
+kubectl apply -f k8s/ingestion/job.yaml
+kubectl -n noaa-platform logs -f job/noaa-ingestion-2023
+```
+
+Job đọc trực tiếp các CSV trạm từ bucket NOAA NODD công khai, lưu manifest bất
+biến (object key, ETag, kích thước) tại `s3a://raw/noaa/archives/`, chuẩn hóa các
+header khác nhau về schema ETL và gom thành object `.csv.gz` mục tiêu 96 MB tại
+`s3a://raw/noaa/csv/year=<YYYY>/`. Marker `_SUCCESS` chỉ được ghi sau khi mọi
+part đã upload thành công. Manifest mẫu giới hạn nguồn ở 5 GB bằng
+`--max-source-gb 5`; bỏ tham số này để ingest toàn bộ năm. Chạy lại năm đã hoàn
+tất sẽ tự bỏ qua, còn `--force` tạo lại các part.
+
+### 8.2. Spark ETL
+
+Image Spark phải có ba package tương thích với stack đã khóa:
+
+```text
+org.apache.iceberg:iceberg-spark-runtime-3.5_2.12:1.6.1
+org.apache.iceberg:iceberg-aws-bundle:1.6.1
+org.apache.hadoop:hadoop-aws:3.3.4
+```
+
+Chạy lần lượt hai job (các biến AWS lấy từ `minio-secret` khi chạy trên K8s):
+
+```bash
+spark-submit spark-jobs/etl/raw_to_parquet.py --start-year 2005 --end-year 2024
+spark-submit spark-jobs/etl/raw_to_iceberg.py --start-year 2005 --end-year 2024
+```
+
+Job Parquet ghi theo `obs_year/obs_month` vào
+`s3a://benchmarks/parquet/weather_observations/`. Job Iceberg tạo đúng hai bảng
+`iceberg.silver.stations` và `iceberg.silver.weather_observations`, đồng thời
+ghi `docs/experiment_results/data_quality_summary.csv` và
+`docs/data_quality_report.md`. Khi chạy driver trong pod, mount thư mục `docs/`
+vào persistent volume hoặc truyền `--dq-csv`/`--dq-markdown` tới đường dẫn đã
+mount để giữ hai artifact sau khi pod kết thúc.
