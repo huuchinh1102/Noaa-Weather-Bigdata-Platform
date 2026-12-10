@@ -1,0 +1,63 @@
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: noaa-cluster
+nodes:
+  - role: control-plane
+    image: kindest/node:v1.30.6
+    extraPortMappings:
+      - containerPort: 30900
+        hostPort: 9000
+        protocol: TCP
+      - containerPort: 30901
+        hostPort: 9001
+        protocol: TCP
+      - containerPort: 30181
+        hostPort: 8181
+        protocol: TCP
+      - containerPort: 30080
+        hostPort: 8080
+        protocol: TCP
+      - containerPort: 30088
+        hostPort: 8088
+        protocol: TCP
+      - containerPort: 30040
+        hostPort: 4040
+        protocol: TCP
+
+  - role: worker
+    image: kindest/node:v1.30.6
+    kubeadmConfigPatches:
+      - |
+        kind: JoinConfiguration
+        nodeRegistration:
+          kubeletExtraArgs:
+            node-labels: "storage-node=true"
+    extraMounts:
+      - hostPath: D:/noaa-bigdata-storage/minio
+        containerPath: /mnt/minio-data
+      - hostPath: D:/noaa-bigdata-storage/postgres
+        containerPath: /mnt/postgres-data
+      - hostPath: c:/2026.1/Bigdata/Noaa-Weather-Bigdata-Platform/spark-jobs
+        containerPath: /mnt/spark-jobs
+        readOnly: true
+
+  - role: worker
+    image: kindest/node:v1.30.6
+    extraMounts:
+      - hostPath: c:/2026.1/Bigdata/Noaa-Weather-Bigdata-Platform/spark-jobs
+        containerPath: /mnt/spark-jobs
+        readOnly: true
+
+  - role: worker
+    image: kindest/node:v1.30.6
+    extraMounts:
+      - hostPath: c:/2026.1/Bigdata/Noaa-Weather-Bigdata-Platform/spark-jobs
+        containerPath: /mnt/spark-jobs
+        readOnly: true
+
+  - role: worker
+    image: kindest/node:v1.30.6
+    extraMounts:
+      - hostPath: c:/2026.1/Bigdata/Noaa-Weather-Bigdata-Platform/spark-jobs
+        containerPath: /mnt/spark-jobs
+        readOnly: true
