@@ -1,0 +1,46 @@
+slice_name: Global Spatio-Temporal Station & Anomaly Map (Deck.gl)
+description: Interactive geospatial map of global NOAA stations colored by temperature
+  anomaly status (WARM_ANOMALY, COLD_ANOMALY, NORMAL) and sized by |Z-score|.
+certified_by: Vu Hoang Tuan
+certification_details: 'Mandatory Analytics #5 - Spatio-Temporal Deck.gl Map'
+viz_type: deck_scatter
+params:
+  viz_type: deck_scatter
+  spatial:
+    type: latlong
+    latCol: latitude
+    lonCol: longitude
+  granularity_sqla: period_ts
+  time_range: No filter
+  point_radius_fixed:
+    type: metric
+    value: max_abs_z
+  point_unit: radius_m
+  min_radius: 4000
+  max_radius: 65000
+  multiplier: 10000
+  dimension: anomaly_status
+  color_scheme: supersetColors
+  mapbox_style: mapbox://styles/mapbox/dark-v9
+  viewport:
+    longitude: 15.0
+    latitude: 20.0
+    zoom: 1.6
+    bearing: 0
+    pitch: 0
+  autozoom: true
+  js_columns:
+  - station_name
+  - region
+  - obs_year
+  - obs_month
+  - avg_temp_c
+  - temp_delta_c
+  - temp_z_score
+  adhoc_filters: []
+  row_limit: 25000
+query_context: null
+cache_timeout: null
+uuid: 11111111-2222-4333-8444-555555555521
+version: 1.0.0
+dataset_uuid: 11111111-2222-4333-8444-555555555511

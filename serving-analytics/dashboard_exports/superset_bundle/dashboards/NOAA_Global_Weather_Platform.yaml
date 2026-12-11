@@ -1,0 +1,219 @@
+dashboard_title: NOAA Global Weather & Extreme-Event Analytics Platform
+description: Distributed Spatio-Temporal Weather Analytics served via Trino 464 on
+  Apache Iceberg (Silver & Gold layers).
+css: ''
+slug: noaa-global-weather-platform
+certified_by: Vu Hoang Tuan
+certification_details: SoICT HUST Big Data Project 6 - Interactive Spatio-Temporal
+  BI Dashboard
+published: true
+uuid: 11111111-2222-4333-8444-555555555599
+position:
+  DASHBOARD_VERSION_KEY: v2
+  ROOT_ID:
+    type: ROOT
+    id: ROOT_ID
+    children:
+    - GRID_ID
+  HEADER_ID:
+    id: HEADER_ID
+    type: HEADER
+    meta:
+      text: NOAA Global Weather & Extreme-Event Analytics Platform
+  GRID_ID:
+    type: GRID
+    id: GRID_ID
+    children:
+    - ROW-MAP
+    - ROW-COVERAGE-SEASONAL
+    - ROW-EXTREMES-ANOMALIES
+    parents:
+    - ROOT_ID
+  ROW-MAP:
+    type: ROW
+    id: ROW-MAP
+    children:
+    - CHART-MAP
+    parents:
+    - ROOT_ID
+    - GRID_ID
+    meta:
+      background: BACKGROUND_TRANSPARENT
+  CHART-MAP:
+    type: CHART
+    id: CHART-MAP
+    children: []
+    parents:
+    - ROOT_ID
+    - GRID_ID
+    - ROW-MAP
+    meta:
+      width: 12
+      height: 62
+      chartId: 1
+      sliceName: Global Spatio-Temporal Station & Anomaly Map (Deck.gl)
+      uuid: 11111111-2222-4333-8444-555555555521
+  ROW-COVERAGE-SEASONAL:
+    type: ROW
+    id: ROW-COVERAGE-SEASONAL
+    children:
+    - CHART-COVERAGE
+    - CHART-SEASONAL
+    parents:
+    - ROOT_ID
+    - GRID_ID
+    meta:
+      background: BACKGROUND_TRANSPARENT
+  CHART-COVERAGE:
+    type: CHART
+    id: CHART-COVERAGE
+    children: []
+    parents:
+    - ROOT_ID
+    - GRID_ID
+    - ROW-COVERAGE-SEASONAL
+    meta:
+      width: 6
+      height: 50
+      chartId: 2
+      sliceName: Active Station Coverage Over Time by Macro-Region
+      uuid: 11111111-2222-4333-8444-555555555522
+  CHART-SEASONAL:
+    type: CHART
+    id: CHART-SEASONAL
+    children: []
+    parents:
+    - ROOT_ID
+    - GRID_ID
+    - ROW-COVERAGE-SEASONAL
+    meta:
+      width: 6
+      height: 50
+      chartId: 3
+      sliceName: Seasonal Temperature Comparison Across Macro-Regions (DJF/MAM/JJA/SON)
+      uuid: 11111111-2222-4333-8444-555555555523
+  ROW-EXTREMES-ANOMALIES:
+    type: ROW
+    id: ROW-EXTREMES-ANOMALIES
+    children:
+    - CHART-EXTREMES
+    - CHART-ANOMALIES
+    parents:
+    - ROOT_ID
+    - GRID_ID
+    meta:
+      background: BACKGROUND_TRANSPARENT
+  CHART-EXTREMES:
+    type: CHART
+    id: CHART-EXTREMES
+    children: []
+    parents:
+    - ROOT_ID
+    - GRID_ID
+    - ROW-EXTREMES-ANOMALIES
+    meta:
+      width: 5
+      height: 55
+      chartId: 4
+      sliceName: Extreme Weather Event Frequency by Region (Heat, Cold, Gale, Heavy
+        Rain)
+      uuid: 11111111-2222-4333-8444-555555555524
+  CHART-ANOMALIES:
+    type: CHART
+    id: CHART-ANOMALIES
+    children: []
+    parents:
+    - ROOT_ID
+    - GRID_ID
+    - ROW-EXTREMES-ANOMALIES
+    meta:
+      width: 7
+      height: 55
+      chartId: 5
+      sliceName: Top Station-Level Temperature Anomalies (|Z-Score| >= 2.0)
+      uuid: 11111111-2222-4333-8444-555555555525
+metadata:
+  color_scheme: supersetColors
+  refresh_frequency: 0
+  expanded_slices: {}
+  label_colors:
+    WARM_ANOMALY: '#D32F2F'
+    COLD_ANOMALY: '#1976D2'
+    NORMAL: '#66BB6A'
+  timed_refresh_immune_slices: []
+  cross_filters_enabled: true
+  default_filters: '{}'
+  native_filter_configuration:
+  - id: NATIVE_FILTER-YEAR
+    name: Observation Year
+    filterType: filter_select
+    targets:
+    - datasetUuid: 11111111-2222-4333-8444-555555555511
+      column:
+        name: obs_year
+    - datasetUuid: 11111111-2222-4333-8444-555555555512
+      column:
+        name: obs_year
+    - datasetUuid: 11111111-2222-4333-8444-555555555513
+      column:
+        name: obs_year
+    - datasetUuid: 11111111-2222-4333-8444-555555555514
+      column:
+        name: obs_year
+    controlValues:
+      enableEmptyFilter: false
+      multiSelect: true
+      searchAllOptions: true
+    scope:
+      rootPath:
+      - ROOT_ID
+      excluded: []
+    type: NATIVE_FILTER
+  - id: NATIVE_FILTER-REGION
+    name: Macro-Region
+    filterType: filter_select
+    targets:
+    - datasetUuid: 11111111-2222-4333-8444-555555555511
+      column:
+        name: region
+    - datasetUuid: 11111111-2222-4333-8444-555555555512
+      column:
+        name: region
+    - datasetUuid: 11111111-2222-4333-8444-555555555513
+      column:
+        name: region
+    - datasetUuid: 11111111-2222-4333-8444-555555555514
+      column:
+        name: region
+    controlValues:
+      enableEmptyFilter: false
+      multiSelect: true
+      searchAllOptions: true
+    scope:
+      rootPath:
+      - ROOT_ID
+      excluded: []
+    type: NATIVE_FILTER
+  - id: NATIVE_FILTER-SEASON
+    name: Meteorological Season
+    filterType: filter_select
+    targets:
+    - datasetUuid: 11111111-2222-4333-8444-555555555511
+      column:
+        name: obs_season
+    - datasetUuid: 11111111-2222-4333-8444-555555555513
+      column:
+        name: obs_season
+    - datasetUuid: 11111111-2222-4333-8444-555555555514
+      column:
+        name: obs_season
+    controlValues:
+      enableEmptyFilter: false
+      multiSelect: true
+      searchAllOptions: true
+    scope:
+      rootPath:
+      - ROOT_ID
+      excluded: []
+    type: NATIVE_FILTER
+version: 1.0.0

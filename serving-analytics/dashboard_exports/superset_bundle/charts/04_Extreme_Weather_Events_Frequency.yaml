@@ -1,0 +1,25 @@
+slice_name: Extreme Weather Event Frequency by Region (Heat, Cold, Gale, Heavy Rain)
+description: Counts of QC-validated extreme weather observations exceeding physical
+  and station p05/p95 thresholds.
+certified_by: Vu Hoang Tuan
+certification_details: 'Mandatory Analytics #3 - Extreme Event Frequency'
+viz_type: dist_bar
+params:
+  viz_type: dist_bar
+  metrics:
+  - heat_extremes
+  - cold_extremes
+  - high_winds
+  - heavy_precips
+  groupby:
+  - region
+  columns: []
+  show_legend: true
+  y_axis_format: ',d'
+  adhoc_filters: []
+  row_limit: 5000
+query_context: null
+cache_timeout: null
+uuid: 11111111-2222-4333-8444-555555555524
+version: 1.0.0
+dataset_uuid: 11111111-2222-4333-8444-555555555514

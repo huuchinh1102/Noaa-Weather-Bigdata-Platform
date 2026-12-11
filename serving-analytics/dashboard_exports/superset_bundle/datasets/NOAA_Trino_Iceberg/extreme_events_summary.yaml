@@ -1,0 +1,157 @@
+table_name: extreme_events_summary
+main_dttm_col: null
+description: Multi-hazard extreme event counts (heat, cold, gale wind, heavy rainfall)
+  by year, month, season, region, and geohash_4.
+default_endpoint: null
+offset: 0
+cache_timeout: null
+catalog: iceberg
+schema: gold
+sql: null
+params: null
+template_params: null
+filter_select_enabled: true
+fetch_values_predicate: null
+extra: null
+normalize_columns: false
+always_filter_main_dttm: false
+uuid: 11111111-2222-4333-8444-555555555514
+metrics:
+- metric_name: heat_extremes
+  verbose_name: Heat Extremes
+  metric_type: custom
+  expression: SUM(heat_extreme_count)
+  description: null
+  d3format: null
+  currency: null
+  extra: null
+  warning_text: null
+- metric_name: cold_extremes
+  verbose_name: Cold Extremes
+  metric_type: custom
+  expression: SUM(cold_extreme_count)
+  description: null
+  d3format: null
+  currency: null
+  extra: null
+  warning_text: null
+- metric_name: high_winds
+  verbose_name: High Wind (Gale >= 17.2 m/s)
+  metric_type: custom
+  expression: SUM(high_wind_count)
+  description: null
+  d3format: null
+  currency: null
+  extra: null
+  warning_text: null
+- metric_name: heavy_precips
+  verbose_name: Heavy Precipitation
+  metric_type: custom
+  expression: SUM(heavy_precip_count)
+  description: null
+  d3format: null
+  currency: null
+  extra: null
+  warning_text: null
+columns:
+- column_name: obs_year
+  verbose_name: obs_year
+  is_dttm: false
+  is_active: true
+  type: INTEGER
+  groupby: true
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: null
+- column_name: obs_month
+  verbose_name: obs_month
+  is_dttm: false
+  is_active: true
+  type: INTEGER
+  groupby: true
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: null
+- column_name: obs_season
+  verbose_name: obs_season
+  is_dttm: false
+  is_active: true
+  type: VARCHAR
+  groupby: true
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: null
+- column_name: region
+  verbose_name: region
+  is_dttm: false
+  is_active: true
+  type: VARCHAR
+  groupby: true
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: null
+- column_name: geohash_4
+  verbose_name: geohash_4
+  is_dttm: false
+  is_active: true
+  type: VARCHAR
+  groupby: true
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: null
+- column_name: heat_extreme_count
+  verbose_name: heat_extreme_count
+  is_dttm: false
+  is_active: true
+  type: BIGINT
+  groupby: true
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: null
+- column_name: cold_extreme_count
+  verbose_name: cold_extreme_count
+  is_dttm: false
+  is_active: true
+  type: BIGINT
+  groupby: true
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: null
+- column_name: high_wind_count
+  verbose_name: high_wind_count
+  is_dttm: false
+  is_active: true
+  type: BIGINT
+  groupby: true
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: null
+- column_name: heavy_precip_count
+  verbose_name: heavy_precip_count
+  is_dttm: false
+  is_active: true
+  type: BIGINT
+  groupby: true
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: null
+version: 1.0.0
+database_uuid: 11111111-2222-4333-8444-555555555501
