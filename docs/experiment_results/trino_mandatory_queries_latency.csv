@@ -1,0 +1,6 @@
+﻿"query_file","elapsed_seconds","status"
+"01_station_coverage.sql","45.364","OK"
+"02_seasonal_regional_stats.sql","17.013","OK"
+"03_extreme_events.sql","17.01","OK"
+"04_station_anomalies.sql","4.294","OK"
+"05_spatio_temporal_map.sql","4.994","OK"
