@@ -167,7 +167,7 @@ Build image và nạp vào Kind, sau đó chạy Job mẫu năm 2023:
 
 ```bash
 docker build -t noaa-ingestion:latest ingestion/
-kind load docker-image noaa-ingestion:latest --name noaa-platform
+kind load docker-image noaa-ingestion:latest --name noaa-cluster
 kubectl apply -f k8s/ingestion/job.yaml
 kubectl -n noaa-platform logs -f job/noaa-ingestion-2023
 ```
