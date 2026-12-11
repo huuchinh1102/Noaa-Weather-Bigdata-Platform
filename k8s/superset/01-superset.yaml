@@ -93,6 +93,8 @@ spec:
       labels:
         app: superset
     spec:
+      # Tránh K8s tự inject SUPERSET_PORT=tcp://... (Superset đọc biến này làm số cổng -> crash)
+      enableServiceLinks: false
       containers:
         - name: superset
           image: noaa-superset:4.0.2
