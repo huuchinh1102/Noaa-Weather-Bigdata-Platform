@@ -63,7 +63,7 @@ def main():
     try:
         raw = (
             spark.read.option("header", True)
-            .option("mode", "FAILFAST")
+            .option("mode", "PERMISSIVE")
             .csv(args.raw_path)
             .withColumn("obs_year", F.year(F.to_timestamp("DATE")))
         )
