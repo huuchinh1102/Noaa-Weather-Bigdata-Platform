@@ -5,7 +5,6 @@ description: Joint spatio-temporal station monthly metrics and Z-score anomalies
 default_endpoint: null
 offset: 0
 cache_timeout: null
-catalog: iceberg
 schema: gold
 sql: "SELECT\n    m.station_id,\n    COALESCE(s.station_name, m.station_id) AS station_name,\n\
   \    m.country_code,\n    m.region,\n    m.geohash_4,\n    m.latitude,\n    m.longitude,\n\

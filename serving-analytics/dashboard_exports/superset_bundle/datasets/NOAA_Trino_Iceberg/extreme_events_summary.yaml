@@ -5,7 +5,6 @@ description: Multi-hazard extreme event counts (heat, cold, gale wind, heavy rai
 default_endpoint: null
 offset: 0
 cache_timeout: null
-catalog: iceberg
 schema: gold
 sql: null
 params: null
