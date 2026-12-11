@@ -1,0 +1,6 @@
+table_name,partition_by,row_count,file_count,total_bytes,build_seconds
+iceberg.gold.station_monthly_stats,obs_year,16460,1,624121,19.196
+iceberg.gold.seasonal_regional_stats,UNPARTITIONED,16,4,12094,19.312
+iceberg.gold.station_climatology_baseline,UNPARTITIONED,16460,200,1185395,13.703
+iceberg.gold.station_anomalies,obs_year,16023,1,383674,3.471
+iceberg.gold.extreme_events_summary,obs_year,14358,1,79257,4.317
