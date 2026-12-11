@@ -5,7 +5,6 @@ description: Annual active station coverage and observation volume scanned direc
 default_endpoint: null
 offset: 0
 cache_timeout: null
-catalog: iceberg
 schema: silver
 sql: "SELECT\n    CAST(date_parse(format('%04d-01-01', obs_year), '%Y-%m-%d') AS TIMESTAMP)\
   \ AS year_ts,\n    obs_year,\n    region,\n    COUNT(DISTINCT station_id) AS active_stations,\n\

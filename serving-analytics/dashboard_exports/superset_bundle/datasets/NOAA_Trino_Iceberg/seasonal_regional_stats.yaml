@@ -4,7 +4,6 @@ description: Seasonal (DJF/MAM/JJA/SON) and macro-regional climate statistics in
 default_endpoint: null
 offset: 0
 cache_timeout: null
-catalog: iceberg
 schema: gold
 sql: null
 params: null
