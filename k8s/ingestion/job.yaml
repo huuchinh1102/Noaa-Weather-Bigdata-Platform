@@ -14,6 +14,8 @@ spec:
         app.kubernetes.io/name: noaa-ingestion
     spec:
       restartPolicy: OnFailure
+      securityContext:
+        fsGroup: 65532
       containers:
         - name: ingestion
           image: noaa-ingestion:latest
