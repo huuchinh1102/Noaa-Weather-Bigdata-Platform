@@ -1,0 +1,38 @@
+slice_name: Top Station-Level Temperature Anomalies (|Z-Score| >= 2.0)
+description: Ranked station-month climatological anomalies filtered by baseline_years_count
+  >= 5 and stddev > 0.1 C.
+certified_by: Vu Hoang Tuan
+certification_details: 'Mandatory Analytics #4 - Station Z-Score Anomalies'
+viz_type: table
+params:
+  viz_type: table
+  query_mode: raw
+  all_columns:
+  - station_id
+  - station_name
+  - country_code
+  - region
+  - geohash_4
+  - obs_year
+  - obs_month
+  - avg_temp_c
+  - baseline_mean_temp_c
+  - temp_delta_c
+  - temp_z_score
+  - anomaly_status
+  order_by_cols:
+  - '["abs_z_score", false]'
+  adhoc_filters:
+  - clause: WHERE
+    comparator: true
+    expressionType: SIMPLE
+    operator: ==
+    subject: is_anomaly
+  row_limit: 200
+  page_length: 20
+  include_search: true
+query_context: null
+cache_timeout: null
+uuid: 11111111-2222-4333-8444-555555555525
+version: 1.0.0
+dataset_uuid: 11111111-2222-4333-8444-555555555511

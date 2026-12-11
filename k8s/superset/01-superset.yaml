@@ -1,0 +1,159 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: superset-secret
+  namespace: noaa-platform
+type: Opaque
+stringData:
+  SUPERSET_SECRET_KEY: "noaa-weather-bigdata-platform-superset-secret-key-2026"
+  SUPERSET_ADMIN_USER: "admin"
+  SUPERSET_ADMIN_PASSWORD: "admin123"
+  SUPERSET_ADMIN_EMAIL: "tin03092006@gmail.com"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: superset-config
+  namespace: noaa-platform
+data:
+  superset_config.py: |
+    import os
+
+    SECRET_KEY = os.environ.get(
+        "SUPERSET_SECRET_KEY",
+        "noaa-weather-bigdata-platform-superset-secret-key-2026",
+    )
+    SQLALCHEMY_DATABASE_URI = "sqlite:////app/superset_home/superset.db?check_same_thread=false"
+
+    # Local Kind HTTP NodePort compatibility (http://localhost:8088)
+    TALISMAN_ENABLED = False
+    WTF_CSRF_ENABLED = False
+    ENABLE_PROXY_FIX = True
+    PREVENT_UNSAFE_DB_CONNECTIONS = False
+
+    # Allow heavy Trino distributed scans across 20-50 GB Iceberg tables
+    ROW_LIMIT = 50000
+    SQL_MAX_ROW = 100000
+    SUPERSET_WEBSERVER_TIMEOUT = 300
+    SQLLAB_ASYNC_TIME_LIMIT_SEC = 300
+    SQLLAB_TIMEOUT = 300
+
+    MAPBOX_API_KEY = os.environ.get("MAPBOX_API_KEY", "")
+
+    FEATURE_FLAGS = {
+        "ENABLE_TEMPLATE_PROCESSING": True,
+        "DASHBOARD_NATIVE_FILTERS": True,
+        "DASHBOARD_CROSS_FILTERS": True,
+    }
+
+  bootstrap_superset.sh: |
+    #!/bin/bash
+    set -e
+
+    if [ ! -f /app/superset_home/.initialized ]; then
+      echo "=== [Superset Init] Running database migrations ==="
+      superset db upgrade
+
+      echo "=== [Superset Init] Creating admin account ==="
+      superset fab create-admin \
+        --username "${SUPERSET_ADMIN_USER:-admin}" \
+        --firstname "NOAA" \
+        --lastname "Admin" \
+        --email "${SUPERSET_ADMIN_EMAIL:-tin03092006@gmail.com}" \
+        --password "${SUPERSET_ADMIN_PASSWORD:-admin123}" || true
+
+      echo "=== [Superset Init] Initializing roles and permissions ==="
+      superset init
+
+      echo "=== [Superset Init] Registering Trino Iceberg datasource ==="
+      superset set-database-uri \
+        --database_name "NOAA Trino Iceberg" \
+        --uri "trino://superset@trino.noaa-platform.svc.cluster.local:8080/iceberg" || true
+
+      touch /app/superset_home/.initialized
+      echo "=== [Superset Init] Completed successfully ==="
+    fi
+
+    exec /usr/bin/run-server.sh
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: superset
+  namespace: noaa-platform
+  labels:
+    app: superset
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: superset
+  template:
+    metadata:
+      labels:
+        app: superset
+    spec:
+      containers:
+        - name: superset
+          image: noaa-superset:4.0.2
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/bash", "/app/bootstrap/bootstrap_superset.sh"]
+          envFrom:
+            - secretRef:
+                name: superset-secret
+          env:
+            - name: SUPERSET_CONFIG_PATH
+              value: "/app/pythonpath/superset_config.py"
+          ports:
+            - containerPort: 8088
+              name: http
+          volumeMounts:
+            - name: superset-config
+              mountPath: /app/pythonpath/superset_config.py
+              subPath: superset_config.py
+            - name: superset-config
+              mountPath: /app/bootstrap/bootstrap_superset.sh
+              subPath: bootstrap_superset.sh
+            - name: superset-home
+              mountPath: /app/superset_home
+          resources:
+            requests:
+              memory: "512Mi"
+              cpu: "250m"
+            limits:
+              memory: "1536Mi"
+              cpu: "1000m"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8088
+            initialDelaySeconds: 35
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8088
+            initialDelaySeconds: 60
+            periodSeconds: 20
+      volumes:
+        - name: superset-config
+          configMap:
+            name: superset-config
+            defaultMode: 0755
+        - name: superset-home
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: superset
+  namespace: noaa-platform
+spec:
+  type: NodePort
+  selector:
+    app: superset
+  ports:
+    - name: http
+      port: 8088
+      targetPort: 8088
+      nodePort: 30088

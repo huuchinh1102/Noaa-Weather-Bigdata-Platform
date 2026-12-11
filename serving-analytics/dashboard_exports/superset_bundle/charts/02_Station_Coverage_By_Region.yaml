@@ -1,0 +1,26 @@
+slice_name: Active Station Coverage Over Time by Macro-Region
+description: Active NOAA ISD reporting stations per year across macro-regions (NA,
+  EU, AS, SA, AF, OC, AN).
+certified_by: Vu Hoang Tuan
+certification_details: 'Mandatory Analytics #1 - Station Coverage Over Time'
+viz_type: echarts_timeseries_bar
+params:
+  viz_type: echarts_timeseries_bar
+  x_axis: year_ts
+  time_grain_sqla: P1Y
+  time_range: No filter
+  metrics:
+  - sum_active_stations
+  groupby:
+  - region
+  stack: Stack
+  show_legend: true
+  rich_tooltip: true
+  y_axis_format: ',d'
+  adhoc_filters: []
+  row_limit: 10000
+query_context: null
+cache_timeout: null
+uuid: 11111111-2222-4333-8444-555555555522
+version: 1.0.0
+dataset_uuid: 11111111-2222-4333-8444-555555555512

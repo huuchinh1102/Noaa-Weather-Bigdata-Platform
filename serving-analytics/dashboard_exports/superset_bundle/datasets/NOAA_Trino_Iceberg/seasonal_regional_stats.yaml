@@ -1,0 +1,158 @@
+table_name: seasonal_regional_stats
+main_dttm_col: null
+description: Seasonal (DJF/MAM/JJA/SON) and macro-regional climate statistics in iceberg.gold.
+default_endpoint: null
+offset: 0
+cache_timeout: null
+catalog: iceberg
+schema: gold
+sql: null
+params: null
+template_params: null
+filter_select_enabled: true
+fetch_values_predicate: null
+extra: null
+normalize_columns: false
+always_filter_main_dttm: false
+uuid: 11111111-2222-4333-8444-555555555513
+metrics:
+- metric_name: mean_seasonal_temp
+  verbose_name: Mean Temperature (C)
+  metric_type: custom
+  expression: AVG(avg_temp_c)
+  description: null
+  d3format: null
+  currency: null
+  extra: null
+  warning_text: null
+- metric_name: mean_precip_rate
+  verbose_name: Mean Precip Rate (mm/hr)
+  metric_type: custom
+  expression: AVG(avg_precip_rate_mm_hr)
+  description: null
+  d3format: null
+  currency: null
+  extra: null
+  warning_text: null
+- metric_name: mean_wind_speed
+  verbose_name: Mean Wind Speed (m/s)
+  metric_type: custom
+  expression: AVG(avg_wind_ms)
+  description: null
+  d3format: null
+  currency: null
+  extra: null
+  warning_text: null
+columns:
+- column_name: obs_year
+  verbose_name: obs_year
+  is_dttm: false
+  is_active: true
+  type: INTEGER
+  groupby: true
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: null
+- column_name: obs_season
+  verbose_name: obs_season
+  is_dttm: false
+  is_active: true
+  type: VARCHAR
+  groupby: true
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: null
+- column_name: region
+  verbose_name: region
+  is_dttm: false
+  is_active: true
+  type: VARCHAR
+  groupby: true
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: null
+- column_name: active_stations
+  verbose_name: active_stations
+  is_dttm: false
+  is_active: true
+  type: BIGINT
+  groupby: true
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: null
+- column_name: obs_count
+  verbose_name: obs_count
+  is_dttm: false
+  is_active: true
+  type: BIGINT
+  groupby: true
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: null
+- column_name: avg_temp_c
+  verbose_name: avg_temp_c
+  is_dttm: false
+  is_active: true
+  type: DOUBLE
+  groupby: true
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: null
+- column_name: p05_temp_c
+  verbose_name: p05_temp_c
+  is_dttm: false
+  is_active: true
+  type: DOUBLE
+  groupby: true
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: null
+- column_name: p95_temp_c
+  verbose_name: p95_temp_c
+  is_dttm: false
+  is_active: true
+  type: DOUBLE
+  groupby: true
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: null
+- column_name: avg_precip_rate_mm_hr
+  verbose_name: avg_precip_rate_mm_hr
+  is_dttm: false
+  is_active: true
+  type: DOUBLE
+  groupby: true
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: null
+- column_name: avg_wind_ms
+  verbose_name: avg_wind_ms
+  is_dttm: false
+  is_active: true
+  type: DOUBLE
+  groupby: true
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: null
+version: 1.0.0
+database_uuid: 11111111-2222-4333-8444-555555555501

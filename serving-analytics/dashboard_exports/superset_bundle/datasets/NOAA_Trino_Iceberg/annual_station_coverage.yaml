@@ -1,0 +1,121 @@
+table_name: annual_station_coverage
+main_dttm_col: year_ts
+description: Annual active station coverage and observation volume scanned directly
+  from iceberg.silver.weather_observations.
+default_endpoint: null
+offset: 0
+cache_timeout: null
+catalog: iceberg
+schema: silver
+sql: "SELECT\n    CAST(date_parse(format('%04d-01-01', obs_year), '%Y-%m-%d') AS TIMESTAMP)\
+  \ AS year_ts,\n    obs_year,\n    region,\n    COUNT(DISTINCT station_id) AS active_stations,\n\
+  \    COUNT(*) AS total_observations,\n    AVG(temperature_c) AS avg_temp_c,\n  \
+  \  AVG(precip_rate_mm_hr) AS avg_precip_rate_mm_hr\nFROM iceberg.silver.weather_observations\n\
+  GROUP BY obs_year, region"
+params: null
+template_params: null
+filter_select_enabled: true
+fetch_values_predicate: null
+extra: null
+normalize_columns: false
+always_filter_main_dttm: false
+uuid: 11111111-2222-4333-8444-555555555512
+metrics:
+- metric_name: sum_active_stations
+  verbose_name: Active Stations
+  metric_type: custom
+  expression: SUM(active_stations)
+  description: null
+  d3format: null
+  currency: null
+  extra: null
+  warning_text: null
+- metric_name: sum_observations
+  verbose_name: Total Observations
+  metric_type: custom
+  expression: SUM(total_observations)
+  description: null
+  d3format: null
+  currency: null
+  extra: null
+  warning_text: null
+columns:
+- column_name: year_ts
+  verbose_name: year_ts
+  is_dttm: true
+  is_active: true
+  type: TIMESTAMP
+  groupby: true
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: null
+- column_name: obs_year
+  verbose_name: obs_year
+  is_dttm: false
+  is_active: true
+  type: INTEGER
+  groupby: true
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: null
+- column_name: region
+  verbose_name: region
+  is_dttm: false
+  is_active: true
+  type: VARCHAR
+  groupby: true
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: null
+- column_name: active_stations
+  verbose_name: active_stations
+  is_dttm: false
+  is_active: true
+  type: BIGINT
+  groupby: true
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: null
+- column_name: total_observations
+  verbose_name: total_observations
+  is_dttm: false
+  is_active: true
+  type: BIGINT
+  groupby: true
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: null
+- column_name: avg_temp_c
+  verbose_name: avg_temp_c
+  is_dttm: false
+  is_active: true
+  type: DOUBLE
+  groupby: true
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: null
+- column_name: avg_precip_rate_mm_hr
+  verbose_name: avg_precip_rate_mm_hr
+  is_dttm: false
+  is_active: true
+  type: DOUBLE
+  groupby: true
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: null
+version: 1.0.0
+database_uuid: 11111111-2222-4333-8444-555555555501

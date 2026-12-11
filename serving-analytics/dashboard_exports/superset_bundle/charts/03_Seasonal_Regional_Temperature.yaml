@@ -1,0 +1,24 @@
+slice_name: Seasonal Temperature Comparison Across Macro-Regions (DJF/MAM/JJA/SON)
+description: Mean seasonal temperature across macro-regions comparing Boreal/Austral
+  winter and summer regimes.
+certified_by: Vu Hoang Tuan
+certification_details: 'Mandatory Analytics #2 - Seasonal & Regional Comparison'
+viz_type: dist_bar
+params:
+  viz_type: dist_bar
+  metrics:
+  - mean_seasonal_temp
+  groupby:
+  - region
+  columns:
+  - obs_season
+  show_legend: true
+  show_bar_value: false
+  y_axis_format: .1f
+  adhoc_filters: []
+  row_limit: 5000
+query_context: null
+cache_timeout: null
+uuid: 11111111-2222-4333-8444-555555555523
+version: 1.0.0
+dataset_uuid: 11111111-2222-4333-8444-555555555513
