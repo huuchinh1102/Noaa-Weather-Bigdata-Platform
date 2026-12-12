@@ -202,7 +202,7 @@ def load_source_df(spark: SparkSession, args: argparse.Namespace) -> DataFrame:
         df = df.filter(F.col("obs_year").isin(years))
         print(f"Filtered obs_year IN {years}")
 
-    return df.cache()
+    return df
 
 
 def create_and_populate_layout(
@@ -227,17 +227,30 @@ def create_and_populate_layout(
         PARTITIONED BY ({partition_expr})
         TBLPROPERTIES (
             'write.format.default' = 'parquet',
-            'write.parquet.compression-codec' = 'snappy'
+            'write.parquet.compression-codec' = 'snappy',
+            'write.distribution-mode' = 'none',
+            'write.parquet.row-group-size-bytes' = '16777216'
         )
         """
     )
 
-    # Sort within partitions on partition keys so Iceberg avoids open-writer pressure
-    # while still exposing real small-file explosion under over-partitioning.
-    ordered_df = source_df.repartition(*[F.col(c) for c in sort_cols[:2]]).sortWithinPartitions(
-        *[F.col(c) for c in sort_cols]
-    )
-    ordered_df.writeTo(full_table).append()
+    # Sort within partitions on the exact partition keys so Iceberg's ClusteredDataWriter
+    # keeps only 1 Parquet writer open per task instead of blowing executor Java heap.
+    if layout_key == "overpartitioned":
+        ordered_df = source_df.repartition(
+            32, F.col("obs_year"), F.col("obs_month"), F.col("obs_date")
+        ).sortWithinPartitions(*[F.col(c) for c in sort_cols])
+    elif layout_key == "ym_spatial":
+        ordered_df = source_df.repartition(
+            *[F.col(c) for c in sort_cols[:2]]
+        ).sortWithinPartitions(
+            F.col("obs_year"), F.col("obs_month"), F.expr("substring(geohash_4, 1, 2)")
+        )
+    else:
+        ordered_df = source_df.repartition(*[F.col(c) for c in sort_cols[:2]]).sortWithinPartitions(
+            *[F.col(c) for c in sort_cols]
+        )
+    ordered_df.writeTo(full_table).option("fanout-enabled", "false").append()
     elapsed_sec = round(time.perf_counter() - start_ts, 3)
 
     meta_row = spark.sql(
