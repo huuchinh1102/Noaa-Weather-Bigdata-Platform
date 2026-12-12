@@ -1,0 +1,5 @@
+layout,table_name,partition_by,build_seconds,file_count,total_bytes,avg_file_kb,total_rows
+ym,iceberg.exp.obs_part_ym,"obs_year, obs_month",23.024,12,189005183,15381.28,13730760
+ym_region,iceberg.exp.obs_part_ym_region,"obs_year, obs_month, region",15.398,48,179124077,3644.29,13730760
+ym_spatial,iceberg.exp.obs_part_ym_spatial,"obs_year, obs_month, truncate(2, geohash_4)",24.995,430,155624332,353.43,13730760
+overpartitioned,iceberg.exp.obs_overpartitioned,"obs_year, obs_month, obs_date, country_code",197.122,7653,239184340,30.52,13730760

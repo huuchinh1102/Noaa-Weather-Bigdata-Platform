@@ -1,0 +1,3 @@
+run_type,executors,row_count,checksum_temp_sum,runtime_seconds
+baseline,4,144716640,1070593719.6,31.465
+fault_injected,4,144716640,1070593719.6,36.776
