@@ -1,15 +1,15 @@
 table_name: annual_station_coverage
 main_dttm_col: year_ts
-description: Annual active station coverage and observation volume scanned directly
-  from iceberg.silver.weather_observations.
+description: Annual active station coverage and observation volume aggregated from
+  iceberg.gold.station_monthly_stats.
 default_endpoint: null
 offset: 0
-cache_timeout: null
-schema: silver
+cache_timeout: 300
+schema: gold
 sql: "SELECT\n    CAST(date_parse(format('%04d-01-01', obs_year), '%Y-%m-%d') AS TIMESTAMP)\
   \ AS year_ts,\n    obs_year,\n    region,\n    COUNT(DISTINCT station_id) AS active_stations,\n\
-  \    COUNT(*) AS total_observations,\n    AVG(temperature_c) AS avg_temp_c,\n  \
-  \  AVG(precip_rate_mm_hr) AS avg_precip_rate_mm_hr\nFROM iceberg.silver.weather_observations\n\
+  \    SUM(obs_count) AS total_observations,\n    SUM(avg_temp_c * obs_count) / NULLIF(SUM(obs_count),\
+  \ 0) AS avg_temp_c,\n    AVG(total_precip_mm) AS avg_precip_rate_mm_hr\nFROM iceberg.gold.station_monthly_stats\n\
   GROUP BY obs_year, region"
 params: null
 template_params: null

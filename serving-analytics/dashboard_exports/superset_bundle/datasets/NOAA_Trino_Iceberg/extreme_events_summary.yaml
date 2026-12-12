@@ -4,7 +4,7 @@ description: Multi-hazard extreme event counts (heat, cold, gale wind, heavy rai
   by year, month, season, region, and geohash_4.
 default_endpoint: null
 offset: 0
-cache_timeout: null
+cache_timeout: 300
 schema: gold
 sql: null
 params: null

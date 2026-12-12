@@ -74,7 +74,7 @@ def build_assets() -> Dict[str, Dict[str, Any]]:
     assets["databases/NOAA_Trino_Iceberg.yaml"] = {
         "database_name": "NOAA Trino Iceberg",
         "sqlalchemy_uri": "trino://superset@trino.noaa-platform.svc.cluster.local:8080/iceberg",
-        "cache_timeout": None,
+        "cache_timeout": 300,
         "expose_in_sqllab": True,
         "allow_run_async": False,
         "allow_ctas": False,
@@ -133,7 +133,7 @@ WHERE m.latitude IS NOT NULL AND m.longitude IS NOT NULL"""
         "description": "Joint spatio-temporal station monthly metrics and Z-score anomalies for Deck.gl map and leaderboard.",
         "default_endpoint": None,
         "offset": 0,
-        "cache_timeout": None,
+        "cache_timeout": 300,
         "schema": "gold",
         "sql": spatio_temporal_sql,
         "params": None,
@@ -177,26 +177,26 @@ WHERE m.latitude IS NOT NULL AND m.longitude IS NOT NULL"""
         "database_uuid": DB_UUID,
     }
 
-    # Dataset 2: Annual Regional Station Coverage (Virtual SQL scanning Silver)
+    # Dataset 2: Annual Regional Station Coverage (Pre-aggregated Gold query — fast!)
     coverage_sql = """SELECT
     CAST(date_parse(format('%04d-01-01', obs_year), '%Y-%m-%d') AS TIMESTAMP) AS year_ts,
     obs_year,
     region,
     COUNT(DISTINCT station_id) AS active_stations,
-    COUNT(*) AS total_observations,
-    AVG(temperature_c) AS avg_temp_c,
-    AVG(precip_rate_mm_hr) AS avg_precip_rate_mm_hr
-FROM iceberg.silver.weather_observations
+    SUM(obs_count) AS total_observations,
+    SUM(avg_temp_c * obs_count) / NULLIF(SUM(obs_count), 0) AS avg_temp_c,
+    AVG(total_precip_mm) AS avg_precip_rate_mm_hr
+FROM iceberg.gold.station_monthly_stats
 GROUP BY obs_year, region"""
 
     assets["datasets/NOAA_Trino_Iceberg/annual_station_coverage.yaml"] = {
         "table_name": "annual_station_coverage",
         "main_dttm_col": "year_ts",
-        "description": "Annual active station coverage and observation volume scanned directly from iceberg.silver.weather_observations.",
+        "description": "Annual active station coverage and observation volume aggregated from iceberg.gold.station_monthly_stats.",
         "default_endpoint": None,
         "offset": 0,
-        "cache_timeout": None,
-        "schema": "silver",
+        "cache_timeout": 300,
+        "schema": "gold",
         "sql": coverage_sql,
         "params": None,
         "template_params": None,
@@ -230,7 +230,7 @@ GROUP BY obs_year, region"""
         "description": "Seasonal (DJF/MAM/JJA/SON) and macro-regional climate statistics in iceberg.gold.",
         "default_endpoint": None,
         "offset": 0,
-        "cache_timeout": None,
+        "cache_timeout": 300,
         "schema": "gold",
         "sql": None,
         "params": None,
@@ -269,7 +269,7 @@ GROUP BY obs_year, region"""
         "description": "Multi-hazard extreme event counts (heat, cold, gale wind, heavy rainfall) by year, month, season, region, and geohash_4.",
         "default_endpoint": None,
         "offset": 0,
-        "cache_timeout": None,
+        "cache_timeout": 300,
         "schema": "gold",
         "sql": None,
         "params": None,
@@ -321,21 +321,21 @@ GROUP BY obs_year, region"""
                 "type": "metric",
                 "value": "max_abs_z",
             },
-            "point_unit": "radius_m",
-            "min_radius": 4000,
-            "max_radius": 65000,
-            "multiplier": 10000,
+            "point_unit": "radius_km",
+            "min_radius": 3,
+            "max_radius": 15,
+            "multiplier": 15,
             "dimension": "anomaly_status",
             "color_scheme": "supersetColors",
-            "mapbox_style": "mapbox://styles/mapbox/dark-v9",
+            "mapbox_style": "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
             "viewport": {
-                "longitude": 15.0,
-                "latitude": 20.0,
-                "zoom": 1.6,
+                "longitude": 10.0,
+                "latitude": 52.0,
+                "zoom": 2.4,
                 "bearing": 0,
                 "pitch": 0,
             },
-            "autozoom": True,
+            "autozoom": False,
             "js_columns": [
                 "station_name",
                 "region",
@@ -346,7 +346,7 @@ GROUP BY obs_year, region"""
                 "temp_z_score",
             ],
             "adhoc_filters": [],
-            "row_limit": 25000,
+            "row_limit": 2000,
         },
         "query_context": None,
         "cache_timeout": None,
