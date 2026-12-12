@@ -1,0 +1,4 @@
+executors,row_count,runtime_seconds,throughput_rows_per_sec,speedup_vs_1
+1,144716640,20.376,7102308.6,1.0
+2,144716640,17.52,8260082.19,1.163
+4,144716640,19.429,7448486.28,1.049

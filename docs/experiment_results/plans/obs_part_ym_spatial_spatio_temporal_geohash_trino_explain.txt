@@ -1,0 +1,58 @@
+﻿"Trino version: 464
+Queued: 316.85us, Analysis: 51.24ms, Planning: 50.92ms, Execution: 305.59ms
+Fragment 1 [HASH]
+    CPU: 5.18ms, Scheduled: 5.71ms, Blocked 2.20s (Input: 1.10s, Output: 0.00ns), Input: 1 row (45B); per task: avg.: 0.50 std.dev.: 0.50, Output: 1 row (35B)
+    Peak Memory: 1.88kB, Tasks count: 2; per task: max: 960B
+    Amount of input data processed by the workers for this stage might be skewed
+    Output layout: [obs_year, obs_month, region, count, expr]
+    Output partitioning: SINGLE []
+    Project[]
+    │   Layout: [obs_year:integer, obs_month:integer, region:varchar, count:bigint, expr:double]
+    │   Estimates: {rows: ? (?), cpu: ?, memory: 0B, network: 0B}
+    │   CPU: 0.00ns (0.00%), Scheduled: 0.00ns (0.00%), Blocked: 0.00ns (0.00%), Output: 1 row (35B)
+    │   Input avg.: 0.06 rows, Input std.dev.: 387.30%
+    │   expr := round(avg, integer '2')
+    └─ Aggregate[type = FINAL, keys = [obs_year, obs_month, region]]
+       │   Layout: [obs_year:integer, obs_month:integer, region:varchar, count:bigint, avg:double]
+       │   Estimates: {rows: ? (?), cpu: 8.13M, memory: ?, network: 0B}
+       │   CPU: 0.00ns (0.00%), Scheduled: 0.00ns (0.00%), Blocked: 0.00ns (0.00%), Output: 1 row (35B)
+       │   Input avg.: 0.06 rows, Input std.dev.: 387.30%
+       │   count := count(count_0)
+       │   avg := avg(avg_1)
+       └─ LocalExchange[partitioning = HASH, arguments = [obs_year::integer, obs_month::integer, region::varchar]]
+          │   Layout: [obs_year:integer, obs_month:integer, region:varchar, count_0:bigint, avg_1:row(double, bigint)]
+          │   Estimates: {rows: 107800 (8.13MB), cpu: 8.13M, memory: 0B, network: 0B}
+          │   CPU: 2.00ms (10.00%), Scheduled: 2.00ms (3.28%), Blocked: 1.11s (50.16%), Output: 1 row (45B)
+          │   Input avg.: 0.06 rows, Input std.dev.: 387.30%
+          └─ RemoteSource[sourceFragmentIds = [2]]
+                 Layout: [obs_year:integer, obs_month:integer, region:varchar, count_0:bigint, avg_1:row(double, bigint)]
+                 CPU: 0.00ns (0.00%), Scheduled: 0.00ns (0.00%), Blocked: 1.10s (49.84%), Output: 1 row (45B)
+                 Input avg.: 0.06 rows, Input std.dev.: 387.30%
+
+Fragment 2 [SOURCE]
+    CPU: 19.09ms, Scheduled: 59.79ms, Blocked 0.00ns (Input: 0.00ns, Output: 0.00ns), Input: 239556 rows (3.93MB); per task: avg.: 239556.00 std.dev.: 0.00, Output: 1 row (49B)
+    Peak Memory: 2.48kB, Tasks count: 1; per task: max: 2.48kB
+    Output layout: [obs_year, obs_month, region, count_0, avg_1]
+    Output partitioning: HASH [obs_year, obs_month, region]
+    Aggregate[type = PARTIAL, keys = [obs_year, obs_month, region]]
+    │   Layout: [obs_year:integer, obs_month:integer, region:varchar, count_0:bigint, avg_1:row(double, bigint)]
+    │   Estimates: {rows: 107800 (8.13MB), cpu: ?, memory: ?, network: ?}
+    │   CPU: 6.00ms (30.00%), Scheduled: 6.00ms (9.84%), Blocked: 0.00ns (0.00%), Output: 1 row (49B)
+    │   Input avg.: 122422.00 rows, Input std.dev.: 0.00%
+    │   count_0 := count(*)
+    │   avg_1 := avg(temperature_c)
+    └─ ScanFilterProject[table = iceberg:exp.obs_part_ym_spatial$data@3904647186391372230 constraint on [obs_year, obs_month], filterPredicate = ((geohash >= varchar 'u0') AND (geohash < varchar 'u1') AND (region = varchar 'AS') AND $like(geohash, LikePattern '[u0%]'))]
+           Layout: [obs_year:integer, obs_month:integer, region:varchar, temperature_c:double]
+           Estimates: {rows: 239556 (5.44MB), cpu: 6.85M, memory: 0B, network: 0B}/{rows: 107800 (2.45MB), cpu: 6.85M, memory: 0B, network: 0B}/{rows: 107800 (2.45MB), cpu: 2.45M, memory: 0B, network: 0B}
+           CPU: 12.00ms (60.00%), Scheduled: 53.00ms (86.89%), Blocked: 0.00ns (0.00%), Output: 122422 rows (1.52MB)
+           Input avg.: 239556.00 rows, Input std.dev.: 0.00%
+           obs_month := 5:obs_month:integer
+               :: [[7]]
+           geohash := 13:geohash_4:varchar
+           obs_year := 4:obs_year:integer
+               :: [[2023]]
+           temperature_c := 14:temperature_c:double
+           region := 12:region:varchar
+           Input: 239556 rows (3.93MB), Filtered: 48.90%, Physical input: 2.57MB, Physical input time: 44.53ms
+
+"

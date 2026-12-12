@@ -1,0 +1,44 @@
+== Physical Plan ==
+AdaptiveSparkPlan (7)
++- HashAggregate (6)
+   +- Exchange (5)
+      +- HashAggregate (4)
+         +- Project (3)
+            +- Filter (2)
+               +- BatchScan iceberg.exp.obs_part_ym_spatial (1)
+
+
+(1) BatchScan iceberg.exp.obs_part_ym_spatial
+Output [5]: [obs_year#330, obs_month#331, region#338, geohash_4#339, temperature_c#340]
+iceberg.exp.obs_part_ym_spatial (branch=null) [filters=obs_year IS NOT NULL, obs_month IS NOT NULL, obs_year = 2023, obs_month = 2, region IN ('AS', 'NA'), (geohash_4 LIKE 'w7%' OR geohash_4 LIKE 'u3%'), groupedBy=]
+
+(2) Filter
+Input [5]: [obs_year#330, obs_month#331, region#338, geohash_4#339, temperature_c#340]
+Condition : region#338 IN (AS,NA)
+
+(3) Project
+Output [4]: [obs_year#330, obs_month#331, region#338, temperature_c#340]
+Input [5]: [obs_year#330, obs_month#331, region#338, geohash_4#339, temperature_c#340]
+
+(4) HashAggregate
+Input [4]: [obs_year#330, obs_month#331, region#338, temperature_c#340]
+Keys [3]: [obs_year#330, obs_month#331, region#338]
+Functions [2]: [partial_count(1), partial_avg(temperature_c#340)]
+Aggregate Attributes [3]: [count#365L, sum#366, count#367L]
+Results [6]: [obs_year#330, obs_month#331, region#338, count#368L, sum#369, count#370L]
+
+(5) Exchange
+Input [6]: [obs_year#330, obs_month#331, region#338, count#368L, sum#369, count#370L]
+Arguments: hashpartitioning(obs_year#330, obs_month#331, region#338, 64), ENSURE_REQUIREMENTS, [plan_id=270]
+
+(6) HashAggregate
+Input [6]: [obs_year#330, obs_month#331, region#338, count#368L, sum#369, count#370L]
+Keys [3]: [obs_year#330, obs_month#331, region#338]
+Functions [2]: [count(1), avg(temperature_c#340)]
+Aggregate Attributes [2]: [count(1)#353L, avg(temperature_c#340)#354]
+Results [5]: [obs_year#330, obs_month#331, region#338, count(1)#353L AS obs_count#320L, round(avg(temperature_c#340)#354, 2) AS avg_temp_c#321]
+
+(7) AdaptiveSparkPlan
+Output [5]: [obs_year#330, obs_month#331, region#338, obs_count#320L, avg_temp_c#321]
+Arguments: isFinalPlan=false
+

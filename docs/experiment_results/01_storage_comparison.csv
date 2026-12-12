@@ -1,0 +1,4 @@
+format,location,file_count,total_bytes,size_mb,row_count,write_seconds,scan_seconds,throughput_rows_per_sec,throughput_mb_per_sec
+raw_csv,s3a://raw/noaa/csv/,30,1450589548,1383.39,149859174,N/A,47.326,3166529.48,29.2311
+plain_parquet,s3a://benchmarks/parquet/weather_observations/,1297,1244619847,1186.962,144716640,N/A,47.344,3056704.97,25.071
+iceberg,iceberg.silver.weather_observations,120,1393982336,1329.4052,144716640,N/A,7.106,20365415.14,187.0821

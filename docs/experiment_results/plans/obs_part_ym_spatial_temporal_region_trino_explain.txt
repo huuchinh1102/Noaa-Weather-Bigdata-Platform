@@ -1,0 +1,58 @@
+﻿"Trino version: 464
+Queued: 270.83us, Analysis: 24.81ms, Planning: 51.89ms, Execution: 275.20ms
+Fragment 1 [HASH]
+    CPU: 3.67ms, Scheduled: 5.40ms, Blocked 2.25s (Input: 1.34s, Output: 0.00ns), Input: 1 row (45B); per task: avg.: 0.50 std.dev.: 0.50, Output: 1 row (35B)
+    Peak Memory: 960B, Tasks count: 2; per task: max: 960B
+    Amount of input data processed by the workers for this stage might be skewed
+    Output layout: [obs_year, obs_month, region, count, expr]
+    Output partitioning: SINGLE []
+    Project[]
+    │   Layout: [obs_year:integer, obs_month:integer, region:varchar, count:bigint, expr:double]
+    │   Estimates: {rows: ? (?), cpu: ?, memory: 0B, network: 0B}
+    │   CPU: 0.00ns (0.00%), Scheduled: 0.00ns (0.00%), Blocked: 0.00ns (0.00%), Output: 1 row (35B)
+    │   Input avg.: 0.06 rows, Input std.dev.: 387.30%
+    │   expr := round(avg, integer '2')
+    └─ Aggregate[type = FINAL, keys = [obs_year, obs_month, region]]
+       │   Layout: [obs_year:integer, obs_month:integer, region:varchar, count:bigint, avg:double]
+       │   Estimates: {rows: ? (?), cpu: 28.77M, memory: ?, network: 0B}
+       │   CPU: 0.00ns (0.00%), Scheduled: 0.00ns (0.00%), Blocked: 0.00ns (0.00%), Output: 1 row (35B)
+       │   Input avg.: 0.06 rows, Input std.dev.: 387.30%
+       │   count := count(count_0)
+       │   avg := avg(avg_1)
+       └─ LocalExchange[partitioning = HASH, arguments = [obs_year::integer, obs_month::integer, region::varchar]]
+          │   Layout: [obs_year:integer, obs_month:integer, region:varchar, count_0:bigint, avg_1:row(double, bigint)]
+          │   Estimates: {rows: 381514 (28.77MB), cpu: 28.77M, memory: 0B, network: 0B}
+          │   CPU: 0.00ns (0.00%), Scheduled: 0.00ns (0.00%), Blocked: 916.00ms (40.64%), Output: 1 row (45B)
+          │   Input avg.: 0.06 rows, Input std.dev.: 387.30%
+          └─ RemoteSource[sourceFragmentIds = [2]]
+                 Layout: [obs_year:integer, obs_month:integer, region:varchar, count_0:bigint, avg_1:row(double, bigint)]
+                 CPU: 0.00ns (0.00%), Scheduled: 0.00ns (0.00%), Blocked: 1.34s (59.36%), Output: 1 row (45B)
+                 Input avg.: 0.06 rows, Input std.dev.: 387.30%
+
+Fragment 2 [SOURCE]
+    CPU: 35.33ms, Scheduled: 173.40ms, Blocked 0.00ns (Input: 0.00ns, Output: 0.00ns), Input: 239556 rows (2.97MB); per task: avg.: 119778.00 std.dev.: 119778.00, Output: 1 row (49B)
+    Peak Memory: 3.40MB, Tasks count: 2; per task: max: 3.41MB
+    Amount of input data processed by the workers for this stage might be skewed
+    Output layout: [obs_year, obs_month, region, count_0, avg_1]
+    Output partitioning: HASH [obs_year, obs_month, region]
+    Aggregate[type = PARTIAL, keys = [obs_year, obs_month, region]]
+    │   Layout: [obs_year:integer, obs_month:integer, region:varchar, count_0:bigint, avg_1:row(double, bigint)]
+    │   Estimates: {rows: 381514 (28.77MB), cpu: ?, memory: ?, network: ?}
+    │   CPU: 6.00ms (17.14%), Scheduled: 6.00ms (3.49%), Blocked: 0.00ns (0.00%), Output: 1 row (49B)
+    │   Input avg.: 17488.86 rows, Input std.dev.: 244.95%
+    │   count_0 := count(*)
+    │   avg_1 := avg(temperature_c)
+    └─ ScanFilter[table = iceberg:exp.obs_part_ym_spatial$data@3904647186391372230 constraint on [obs_year, obs_month], filterPredicate = (region = varchar 'AS')]
+           Layout: [obs_year:integer, obs_month:integer, region:varchar, temperature_c:double]
+           Estimates: {rows: 763028 (17.33MB), cpu: 17.33M, memory: 0B, network: 0B}/{rows: 381514 (8.67MB), cpu: 17.33M, memory: 0B, network: 0B}
+           CPU: 29.00ms (82.86%), Scheduled: 166.00ms (96.51%), Blocked: 0.00ns (0.00%), Output: 122422 rows (1.52MB)
+           Input avg.: 34222.29 rows, Input std.dev.: 244.95%
+           obs_month := 5:obs_month:integer
+               :: [[7]]
+           obs_year := 4:obs_year:integer
+               :: [[2023]]
+           temperature_c := 14:temperature_c:double
+           region := 12:region:varchar
+           Input: 239556 rows (2.97MB), Filtered: 48.90%, Physical input: 2.57MB, Physical input time: 511.21us
+
+"
