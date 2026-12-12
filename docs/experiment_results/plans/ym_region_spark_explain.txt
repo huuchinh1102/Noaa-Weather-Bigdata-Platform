@@ -1,0 +1,44 @@
+== Physical Plan ==
+AdaptiveSparkPlan (7)
++- HashAggregate (6)
+   +- Exchange (5)
+      +- HashAggregate (4)
+         +- Project (3)
+            +- Filter (2)
+               +- BatchScan iceberg.exp.obs_part_ym_region (1)
+
+
+(1) BatchScan iceberg.exp.obs_part_ym_region
+Output [5]: [obs_year#188, obs_month#189, region#196, geohash_4#197, temperature_c#198]
+iceberg.exp.obs_part_ym_region (branch=null) [filters=obs_year IS NOT NULL, obs_month IS NOT NULL, obs_year = 2023, obs_month = 2, region IN ('AS', 'NA'), (geohash_4 LIKE 'w7%' OR geohash_4 LIKE 'u3%'), groupedBy=]
+
+(2) Filter
+Input [5]: [obs_year#188, obs_month#189, region#196, geohash_4#197, temperature_c#198]
+Condition : (StartsWith(geohash_4#197, w7) OR StartsWith(geohash_4#197, u3))
+
+(3) Project
+Output [4]: [obs_year#188, obs_month#189, region#196, temperature_c#198]
+Input [5]: [obs_year#188, obs_month#189, region#196, geohash_4#197, temperature_c#198]
+
+(4) HashAggregate
+Input [4]: [obs_year#188, obs_month#189, region#196, temperature_c#198]
+Keys [3]: [obs_year#188, obs_month#189, region#196]
+Functions [2]: [partial_count(1), partial_avg(temperature_c#198)]
+Aggregate Attributes [3]: [count#223L, sum#224, count#225L]
+Results [6]: [obs_year#188, obs_month#189, region#196, count#226L, sum#227, count#228L]
+
+(5) Exchange
+Input [6]: [obs_year#188, obs_month#189, region#196, count#226L, sum#227, count#228L]
+Arguments: hashpartitioning(obs_year#188, obs_month#189, region#196, 64), ENSURE_REQUIREMENTS, [plan_id=166]
+
+(6) HashAggregate
+Input [6]: [obs_year#188, obs_month#189, region#196, count#226L, sum#227, count#228L]
+Keys [3]: [obs_year#188, obs_month#189, region#196]
+Functions [2]: [count(1), avg(temperature_c#198)]
+Aggregate Attributes [2]: [count(1)#211L, avg(temperature_c#198)#212]
+Results [5]: [obs_year#188, obs_month#189, region#196, count(1)#211L AS obs_count#178L, round(avg(temperature_c#198)#212, 2) AS avg_temp_c#179]
+
+(7) AdaptiveSparkPlan
+Output [5]: [obs_year#188, obs_month#189, region#196, obs_count#178L, avg_temp_c#179]
+Arguments: isFinalPlan=false
+

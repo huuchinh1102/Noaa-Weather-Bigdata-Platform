@@ -1,0 +1,57 @@
+﻿"Trino version: 464
+Queued: 251.95us, Analysis: 33.92ms, Planning: 174.95ms, Execution: 651.33ms
+Fragment 1 [HASH]
+    CPU: 5.19ms, Scheduled: 5.98ms, Blocked 4.51s (Input: 2.25s, Output: 0.00ns), Input: 31 rows (1.36kB); per task: avg.: 15.50 std.dev.: 15.50, Output: 1 row (35B)
+    Peak Memory: 520B, Tasks count: 2; per task: max: 3.18kB
+    Amount of input data processed by the workers for this stage might be skewed
+    Output layout: [obs_year, obs_month, region, count, expr]
+    Output partitioning: SINGLE []
+    Project[]
+    │   Layout: [obs_year:integer, obs_month:integer, region:varchar, count:bigint, expr:double]
+    │   Estimates: {rows: ? (?), cpu: ?, memory: 0B, network: 0B}
+    │   CPU: 0.00ns (0.00%), Scheduled: 0.00ns (0.00%), Blocked: 0.00ns (0.00%), Output: 1 row (35B)
+    │   Input avg.: 0.06 rows, Input std.dev.: 387.30%
+    │   expr := round(avg, integer '2')
+    └─ Aggregate[type = FINAL, keys = [obs_year, obs_month, region]]
+       │   Layout: [obs_year:integer, obs_month:integer, region:varchar, count:bigint, avg:double]
+       │   Estimates: {rows: ? (?), cpu: 4.61M, memory: ?, network: 0B}
+       │   CPU: 1.00ms (0.91%), Scheduled: 1.00ms (0.05%), Blocked: 0.00ns (0.00%), Output: 1 row (35B)
+       │   Input avg.: 1.94 rows, Input std.dev.: 387.30%
+       │   count := count(count_0)
+       │   avg := avg(avg_1)
+       └─ LocalExchange[partitioning = HASH, arguments = [obs_year::integer, obs_month::integer, region::varchar]]
+          │   Layout: [obs_year:integer, obs_month:integer, region:varchar, count_0:bigint, avg_1:row(double, bigint)]
+          │   Estimates: {rows: 61211 (4.61MB), cpu: 4.61M, memory: 0B, network: 0B}
+          │   CPU: 1.00ms (0.91%), Scheduled: 1.00ms (0.05%), Blocked: 1.25s (35.72%), Output: 31 rows (1.36kB)
+          │   Input avg.: 1.94 rows, Input std.dev.: 139.53%
+          └─ RemoteSource[sourceFragmentIds = [2]]
+                 Layout: [obs_year:integer, obs_month:integer, region:varchar, count_0:bigint, avg_1:row(double, bigint)]
+                 CPU: 1.00ms (0.91%), Scheduled: 1.00ms (0.05%), Blocked: 2.25s (64.28%), Output: 31 rows (1.36kB)
+                 Input avg.: 1.94 rows, Input std.dev.: 139.53%
+
+Fragment 2 [SOURCE]
+    CPU: 107.07ms, Scheduled: 1.88s, Blocked 0.00ns (Input: 0.00ns, Output: 0.00ns), Input: 122422 rows (1.52MB); per task: avg.: 61211.00 std.dev.: 2081.00, Output: 31 rows (1.48kB)
+    Peak Memory: 1.68MB, Tasks count: 2; per task: max: 1.68MB
+    Output layout: [obs_year, obs_month, region, count_0, avg_1]
+    Output partitioning: HASH [obs_year, obs_month, region]
+    Aggregate[type = PARTIAL, keys = [obs_year, obs_month, region]]
+    │   Layout: [obs_year:integer, obs_month:integer, region:varchar, count_0:bigint, avg_1:row(double, bigint)]
+    │   Estimates: {rows: 61211 (4.61MB), cpu: ?, memory: ?, network: ?}
+    │   CPU: 19.00ms (17.27%), Scheduled: 229.00ms (12.11%), Blocked: 0.00ns (0.00%), Output: 31 rows (1.48kB)
+    │   Input avg.: 3949.10 rows, Input std.dev.: 2.26%
+    │   count_0 := count(*)
+    │   avg_1 := avg(temperature_c)
+    └─ ScanFilter[table = iceberg:exp.obs_overpartitioned$data@6882950012003364007 constraint on [obs_year, obs_month], filterPredicate = (region = varchar 'AS')]
+           Layout: [obs_year:integer, obs_month:integer, region:varchar, temperature_c:double]
+           Estimates: {rows: 122422 (2.77MB), cpu: 2.77M, memory: 0B, network: 0B}/{rows: 61211 (1.38MB), cpu: 2.77M, memory: 0B, network: 0B}
+           CPU: 88.00ms (80.00%), Scheduled: 1.66s (87.73%), Blocked: 0.00ns (0.00%), Output: 122422 rows (1.62MB)
+           Input avg.: 3949.10 rows, Input std.dev.: 2.26%
+           obs_month := 5:obs_month:integer
+               :: [[7]]
+           obs_year := 4:obs_year:integer
+               :: [[2023]]
+           temperature_c := 14:temperature_c:double
+           region := 12:region:varchar
+           Input: 122422 rows (1.52MB), Filtered: 0.00%, Physical input: 1.73MB, Physical input time: 458.44ms
+
+"

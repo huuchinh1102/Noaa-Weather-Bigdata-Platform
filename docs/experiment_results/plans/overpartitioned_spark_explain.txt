@@ -1,0 +1,44 @@
+== Physical Plan ==
+AdaptiveSparkPlan (7)
++- HashAggregate (6)
+   +- Exchange (5)
+      +- HashAggregate (4)
+         +- Project (3)
+            +- Filter (2)
+               +- BatchScan iceberg.exp.obs_overpartitioned (1)
+
+
+(1) BatchScan iceberg.exp.obs_overpartitioned
+Output [5]: [obs_year#472, obs_month#473, region#480, geohash_4#481, temperature_c#482]
+iceberg.exp.obs_overpartitioned (branch=null) [filters=obs_year IS NOT NULL, obs_month IS NOT NULL, obs_year = 2023, obs_month = 2, region IN ('AS', 'NA'), (geohash_4 LIKE 'w7%' OR geohash_4 LIKE 'u3%'), groupedBy=]
+
+(2) Filter
+Input [5]: [obs_year#472, obs_month#473, region#480, geohash_4#481, temperature_c#482]
+Condition : (region#480 IN (AS,NA) AND (StartsWith(geohash_4#481, w7) OR StartsWith(geohash_4#481, u3)))
+
+(3) Project
+Output [4]: [obs_year#472, obs_month#473, region#480, temperature_c#482]
+Input [5]: [obs_year#472, obs_month#473, region#480, geohash_4#481, temperature_c#482]
+
+(4) HashAggregate
+Input [4]: [obs_year#472, obs_month#473, region#480, temperature_c#482]
+Keys [3]: [obs_year#472, obs_month#473, region#480]
+Functions [2]: [partial_count(1), partial_avg(temperature_c#482)]
+Aggregate Attributes [3]: [count#507L, sum#508, count#509L]
+Results [6]: [obs_year#472, obs_month#473, region#480, count#510L, sum#511, count#512L]
+
+(5) Exchange
+Input [6]: [obs_year#472, obs_month#473, region#480, count#510L, sum#511, count#512L]
+Arguments: hashpartitioning(obs_year#472, obs_month#473, region#480, 64), ENSURE_REQUIREMENTS, [plan_id=381]
+
+(6) HashAggregate
+Input [6]: [obs_year#472, obs_month#473, region#480, count#510L, sum#511, count#512L]
+Keys [3]: [obs_year#472, obs_month#473, region#480]
+Functions [2]: [count(1), avg(temperature_c#482)]
+Aggregate Attributes [2]: [count(1)#495L, avg(temperature_c#482)#496]
+Results [5]: [obs_year#472, obs_month#473, region#480, count(1)#495L AS obs_count#462L, round(avg(temperature_c#482)#496, 2) AS avg_temp_c#463]
+
+(7) AdaptiveSparkPlan
+Output [5]: [obs_year#472, obs_month#473, region#480, obs_count#462L, avg_temp_c#463]
+Arguments: isFinalPlan=false
+
