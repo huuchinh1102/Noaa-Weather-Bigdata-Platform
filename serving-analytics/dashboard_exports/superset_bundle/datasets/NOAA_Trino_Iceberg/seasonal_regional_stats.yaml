@@ -3,7 +3,7 @@ main_dttm_col: null
 description: Seasonal (DJF/MAM/JJA/SON) and macro-regional climate statistics in iceberg.gold.
 default_endpoint: null
 offset: 0
-cache_timeout: null
+cache_timeout: 300
 schema: gold
 sql: null
 params: null

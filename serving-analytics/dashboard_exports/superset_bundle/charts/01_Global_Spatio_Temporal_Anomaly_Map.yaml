@@ -15,20 +15,20 @@ params:
   point_radius_fixed:
     type: metric
     value: max_abs_z
-  point_unit: radius_m
-  min_radius: 4000
-  max_radius: 65000
-  multiplier: 10000
+  point_unit: radius_km
+  min_radius: 3
+  max_radius: 15
+  multiplier: 15
   dimension: anomaly_status
   color_scheme: supersetColors
-  mapbox_style: mapbox://styles/mapbox/dark-v9
+  mapbox_style: https://basemaps.cartocdn.com/gl/positron-gl-style/style.json
   viewport:
-    longitude: 15.0
-    latitude: 20.0
-    zoom: 1.6
+    longitude: 10.0
+    latitude: 52.0
+    zoom: 2.4
     bearing: 0
     pitch: 0
-  autozoom: true
+  autozoom: false
   js_columns:
   - station_name
   - region
@@ -38,7 +38,7 @@ params:
   - temp_delta_c
   - temp_z_score
   adhoc_filters: []
-  row_limit: 25000
+  row_limit: 2000
 query_context: null
 cache_timeout: null
 uuid: 11111111-2222-4333-8444-555555555521
