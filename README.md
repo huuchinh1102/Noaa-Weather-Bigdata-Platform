@@ -1,244 +1,222 @@
-# 🌍 Global Weather and Extreme-Event Data Platform (Project 6)
+# NOAA Global Weather & Extreme-Event Lakehouse Platform
 
-> **Học phần:** Big Data Storage and Processing — SoICT, HUST  
-> **Chủ đề:** Project 6 — Global Weather and Extreme-Event Data Platform  
-> **Quy mô nhóm:** 3 sinh viên | **Kế hoạch triển khai:** [Kế hoạch Triển khai 8 Tuần & Phân chia Công việc](docs/WORK_BREAKDOWN_AND_ESTIMATES.md)  
-> **Hợp đồng kỹ thuật (Single Source of Truth):** [INTERFACE_CONTRACT.md](docs/INTERFACE_CONTRACT.md)
+[![Kubernetes](https://img.shields.io/badge/Kubernetes-Kind%20v1.30-326CE5?logo=kubernetes&logoColor=white)](k8s/)
+[![Apache Spark](https://img.shields.io/badge/Apache%20Spark-3.5.3-E25A1C?logo=apachespark&logoColor=white)](spark-jobs/)
+[![Apache Iceberg](https://img.shields.io/badge/Apache%20Iceberg-1.6.1-1F8ACB)](docs/INTERFACE_CONTRACT.md)
+[![Trino](https://img.shields.io/badge/Trino-464-DD00A1?logo=trino&logoColor=white)](serving-analytics/)
+[![MinIO](https://img.shields.io/badge/MinIO-S3A%20Storage-C72E49?logo=minio&logoColor=white)](k8s/minio/)
+[![Apache Superset](https://img.shields.io/badge/Apache%20Superset-4.0.2-20A7C9?logo=apachesuperset&logoColor=white)](serving-analytics/dashboard_exports/)
+[![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](ingestion/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
----
-
-## 1. Giới thiệu & Bài toán (Business Question)
-Các quan trắc khí tượng toàn cầu tạo ra tập dữ liệu không gian - thời gian (spatio-temporal) khổng lồ với nhiều giá trị khuyết (missing values), cờ kiểm soát chất lượng (quality flags), tần suất lấy mẫu không đồng đều và siêu dữ liệu trạm đo (station metadata).
-
-**Câu hỏi cốt lõi:** *Làm thế nào để một nền tảng phân tán có khả năng mở rộng (scalable distributed platform) xử lý hiệu quả dữ liệu quan trắc thời tiết toàn cầu trong thời gian dài và phát hiện chính xác các dị thường (anomalies) cũng như hiện tượng thời tiết cực đoan theo không gian và thời gian?*
-
-- **Nguồn dữ liệu chính:** [NOAA Integrated Surface Database (ISD) - Global Hourly](https://www.ncei.noaa.gov/products/land-based-station/integrated-surface-database) kết hợp với bảng `Station Metadata` (`isd-history.csv`).
-- **Quy mô dữ liệu mục tiêu:** **20 GB – 50+ GB** (chạy thực nghiệm mở rộng dữ liệu qua 3 mốc `5 GB → 20 GB → 50 GB` trong giai đoạn 2005–2024).
+An end-to-end distributed data lakehouse platform running natively on **Kubernetes** to ingest, curate, analyze, and visualize **50 GB (149.86M raw records)** of global hourly weather observations from the [NOAA Integrated Surface Database (ISD)](https://www.ncei.noaa.gov/products/land-based-station/integrated-surface-database) across **2015–2024**.
 
 ---
 
-## 2. Kiến trúc Hệ thống (Reference Architecture)
+## Key Highlights
 
-Hệ thống được triển khai hoàn toàn trên **Kubernetes (Kind `1 control-plane + 4 workers`)**, đồng thời đóng gói chuẩn YAML/Helm để sẵn sàng chạy trên mọi cụm Cloud/k3s:
+- **50 GB Dual-Layer Ingestion:** Archives **49.97 GB** (**13,997** untouched per-station CSVs) alongside **1.38 GB** of 8-column compacted `.csv.gz` staging files and `isd-history.csv` station metadata (`51.33 GB` total in `s3a://raw/`).
+- **Zero-Discrepancy Silver Curation:** Parses composite NOAA fields (`TMP`, `DEW`, `WND`, `SLP`, `AA1`), enforces sentinel/QC-flag/physical bounds, and enriches spatial metadata (`geohash_4`, `region`) via Broadcast Join, curating **149,859,174 raw rows → 144,716,640 Silver records** with zero integrity violations.
+- **~6.7× Faster Lakehouse Scans:** Apache Iceberg (`7.11s`, **20.37M rows/s** across `120` files) outperforms both compacted Raw CSV (`47.33s`) and fragmented Plain Parquet (`47.34s` across `1,297` files) by eliminating S3 `LIST` overhead via snapshot metadata.
+- **Validated Scalability & Fault Tolerance:** Sub-linear data scaling (**10.6×** data volume in **1.8×** runtime from `5 GB` to `50 GB`) and deterministic checksum recovery (**+5.31s**, `144,716,640` rows, `1070593719.6` temp sum) after killing a live Spark executor pod mid-job.
+- **Interactive SQL & Spatio-Temporal BI:** Sub-5s Gold queries on Trino 464 powering a 5-chart Apache Superset 4.0.2 dashboard (Deck.gl Carto map, seasonal comparisons, extremes, and **3,590** detected station-month temperature anomalies at `|Z| >= 2.0`).
+
+---
+
+## Architecture
+
+The platform separates S3-compatible object storage from distributed compute and interactive SQL serving inside a `1 control-plane + 4 worker` Kubernetes Kind cluster (`noaa-platform` namespace):
 
 ![System Architecture](docs/architecture_diagram.png)
 
-```text
-[NOAA ISD Bulk Archives (.tar.gz) + isd-history.csv]
-                      │
-                      ▼
-       [Kubernetes Ingestion Jobs (Python)]         <── Tải theo năm & gom cụm .csv.gz
-                      │
-                      ▼
-    [MinIO Object Storage (raw / benchmarks)]       <── Lưu trữ bất biến (Immutable Raw Archives)
-                      │
-                      ▼
-     [Apache Spark 3.5 (Native on Kubernetes)]      <── ETL, Parse chuỗi NOAA, QC Flags, Broadcast Join
-                      │
-                      ▼
- [Apache Iceberg + REST Catalog (Postgres + MinIO)] <── Bảng Silver / Gold / Exp, Partitioning Không gian - Thời gian
-                      │
-                      ▼
-            [Trino 464 (Distributed SQL)]           <── Tầng Serving, 5 nhóm truy vấn lớn & EXPLAIN ANALYZE
-                      │
-                      ▼
-           [Apache Superset 4.0.2 (BI)]             <── Dashboard & Bản đồ Spatio-Temporal (Deck.gl)
-```
+### Tech Stack
 
-> Xem giải trình chi tiết các lựa chọn công nghệ (vì sao dùng K8s Jobs thay Airflow, Iceberg REST Catalog thay Hive Metastore, Spark Native on K8s...) tại [docs/architecture_decisions.md](docs/architecture_decisions.md).
+| Layer | Technology & Version | Role in Platform |
+| :--- | :--- | :--- |
+| **Orchestration** | Kubernetes Kind `v1.30.6` (`1 + 4` nodes) | Resource-isolated scheduling for Spark executors, K8s Jobs, and serving pods |
+| **Object Storage** | MinIO (`S3A` API, hostPath on `D:\`) | Stores `raw` (`51.33 GB`), `benchmarks` (`1.19 GB`), and `warehouse` (`3.5 GB`) buckets |
+| **Table Format & Catalog** | Apache Iceberg `1.6.1`, REST Catalog `1.6.0`, PostgreSQL `16` | ACID snapshots, hidden partitioning, time-travel, and Parquet min/max statistics |
+| **Ingestion** | Python `3.12` (`boto3`), K8s Jobs (`ingestion/`) | Concurrent per-year S3 download, original CSV archival, and `.csv.gz` compaction |
+| **Distributed Compute** | Apache Spark `3.5.3` (PySpark Native on K8s) | Silver ETL, Gold climatology & Z-score analytics, partitioning & scale benchmarks |
+| **SQL Serving & BI** | Trino `464`, Apache Superset `4.0.2` | Federated SQL over Iceberg REST Catalog, `EXPLAIN ANALYZE`, Deck.gl visualization |
+
+> For detailed architectural trade-offs (Kubernetes Jobs vs. Airflow, MinIO vs. HDFS, Iceberg REST vs. Hive Metastore), see [docs/architecture_decisions.md](docs/architecture_decisions.md).
 
 ---
 
-## 3. Yêu cầu Hạ tầng & Lưu ý Môi trường Local
-
-- **Cấu hình khuyến nghị:** CPU ≥ 8 cores, **RAM 24 GB** (cấp **16–18 GB RAM** trong `.wslconfig` cho WSL2/Docker Desktop), ổ đĩa trống **≥ 120 GB** cho dữ liệu NOAA + Parquet + Iceberg + các bảng thí nghiệm Partition.
-- **Lưu ý ổ đĩa trên Windows:** Nếu ổ `C:` còn ít dung lượng trống, **bắt buộc chuyển vị trí lưu Disk Image của Docker Desktop và hostPath volume của Kind/MinIO sang ổ đĩa trống lớn (ví dụ `D:\docker-data` và `D:\noaa-bigdata-storage`)** trước khi tải dữ liệu 20–50 GB.
-- **Tối ưu RAM khi benchmark:** Khi chạy các bài test nặng của Spark (`Scale-out 1→2→4` và `Data Scale 5→20→50 GB`), tạm scale `trino` và `superset` về `0` replica để dồn trọn RAM cho Spark Executors.
-
----
-
-## 4. Phân công Vai trò & Trách nhiệm (Team Roles)
-
-| Thành viên | Họ và Tên | Email | Vai trò chính (Role) | Trọng trách cốt lõi |
-| :--- | :--- | :--- | :--- | :--- |
-| **Chính** | **Nguyễn Hữu Chính** | *chinhnguyenhuu1102@gmail.com* | **Platform, K8s & Storage Architect** | Cụm K8s Kind (`1+4`), MinIO, Spark on K8s, Iceberg REST Catalog; Partitioning layouts; Chủ trì 5 kịch bản Benchmarks (Storage, Partitioning, Scale-out, Data Scale, Fault Tolerance). |
-| **Đăng** | **Đỗ Hải Đăng** | *dononutvem@gmail.com* | **Data Ingestion & Spark ETL Engineer** | K8s Ingestion Jobs (`download_noaa.py`); Chính sách làm sạch & cờ chất lượng NOAA; Spark ETL (`Raw → Parquet/Iceberg`), Broadcast Join `isd-history.csv`, xuất Data Quality Report. |
-| **Tuấn** | **Vũ Hoàng Tuấn** | *tin03092006@gmail.com* | **Analytics, Serving & BI Engineer** | Triển khai Trino & Superset trên K8s; Helper Geohash & Macro-Region; Spark Gold Aggregation & Anomalies; 5 nhóm truy vấn Spatio-Temporal SQL; Dashboard & `EXPLAIN ANALYZE`. |
-
----
-
-## 5. Cấu trúc Thư mục (Repository Structure)
+## Lakehouse Data Pipeline
 
 ```text
-Noaa-Weather-Bigdata-Platform/
-├── README.md                                 # Tổng quan kiến trúc, hướng dẫn chạy (Reproducible Setup Guide)
-├── docs/                                     # Tài liệu kỹ thuật & báo cáo (Deliverables bắt buộc)
-│   ├── INTERFACE_CONTRACT.md                 # Hợp đồng kỹ thuật: Versions, Endpoints, S3 Paths, Schemas
-│   ├── architecture_decisions.md             # ADR giải trình lựa chọn kiến trúc & đánh đổi
-│   ├── data_cleaning_policy.md               # Chính sách parse NOAA composite fields, QC flags & sanity bounds
-│   ├── WORK_BREAKDOWN_AND_ESTIMATES.md       # Kế hoạch triển khai 8 tuần cho 3 thành viên
-│   ├── data_quality_report.md                # Báo cáo thống kê chất lượng dữ liệu đầu ra (Đăng)
-│   ├── architecture_diagram.png              # Sơ đồ kiến trúc hệ thống (Chính)
-│   ├── generate_visuals.py                   # Script sinh sơ đồ kiến trúc & 6 biểu đồ PNG từ CSV thực nghiệm
-│   └── experiment_results/                   # Log, bảng CSV số liệu, EXPLAIN ANALYZE & biểu đồ benchmark (`charts/`)
-├── k8s/                                      # Manifest Kubernetes triển khai trong namespace `noaa-platform`
-│   ├── kind/                                 # Cấu hình cụm Kind 1 control-plane + 4 workers
-│   ├── namespaces/                           # Namespace `noaa-platform` & RBAC cho Spark Driver
-│   ├── minio/                                # Object Storage & job tạo bucket `raw`, `warehouse`, `benchmarks`
-│   ├── iceberg-catalog/                      # Postgres 16 + Iceberg REST Catalog 1.6.0
-│   ├── ingestion/                            # K8s Jobs / CronJobs tải dữ liệu NOAA
-│   ├── spark/                                # Cấu hình chung & spark-submit template trên K8s
-│   ├── trino/                                # Distributed SQL Serving engine (Tuấn phối hợp Chính)
-│   └── superset/                             # Dashboard BI (Tuấn phối hợp Chính)
-├── ingestion/                                # Module tải dữ liệu tự động (Đăng)
-│   ├── Dockerfile
-│   ├── download_noaa.py                      # Tải `isd-history.csv` + CSV trạm & gom cụm `.csv.gz` lên MinIO
-│   └── archive_raw_originals.py              # Lưu nguyên bản 13.997 file CSV gốc (~50 GB) vào `raw/noaa/original/`
-├── spark-jobs/                               # Code xử lý phân tán PySpark 3.5
-│   ├── common/                               # SparkSession + Iceberg/S3A config, DDL, Geohash & Region mapping
-│   ├── etl/                                  # (Đăng) Raw -> Parquet & Raw -> Iceberg Silver + DQ stats
-│   │   ├── raw_to_parquet.py
-│   │   └── raw_to_iceberg.py
-│   ├── analytics/                            # (Tuấn) Tính toán Gold tables: Seasonal stats, Baseline, Anomalies, Extremes
-│   │   └── seasonal_anomalies.py
-│   └── experiments/                          # (Chính) Tạo 4 bảng Iceberg cho benchmark Partitioning
-│       └── partition_layouts.py
-├── serving-analytics/                        # Tầng truy vấn và hiển thị (Tuấn)
-│   ├── trino_queries/                        # 5 câu SQL bắt buộc (quét `silver` & kết hợp `gold`)
-│   │   ├── 01_station_coverage.sql
-│   │   ├── 02_seasonal_regional_stats.sql
-│   │   ├── 03_extreme_events.sql
-│   │   ├── 04_station_anomalies.sql
-│   │   └── 05_spatio_temporal_map.sql
-│   └── dashboard_exports/                    # File export chart/dashboard của Superset
-└── benchmarks/                               # 5 kịch bản thực nghiệm hệ thống tự động (Chính chủ trì)
-    ├── 01_storage_comparison.sh              # So sánh Raw vs Parquet vs Iceberg (size, ETL time, scan latency)
-    ├── 02_partitioning_benchmark.sh          # So sánh 4 layout Partition + lưu Trino EXPLAIN ANALYZE
-    ├── 03_scale_out_test.sh                  # Chạy job tổng hợp trên 1 -> 2 -> 4 Spark executors
-    ├── 04_data_scale_test.sh                 # Chạy thực nghiệm tăng dần quy mô dữ liệu 5 GB -> 20 GB -> 50 GB
-    └── 05_fault_tolerance_test.sh            # Kill 1 Spark executor pod giữa chừng & kiểm chứng phục hồi
+NOAA Public AWS S3  ──►  K8s Ingestion Jobs  ──►  MinIO (Raw: 51.33 GB)
+                                                        │
+                                                        ▼
+Superset 4.0.2 (BI) ◄──  Trino 464 (SQL)     ◄──  Spark 3.5.3 on K8s
+                                                  ├── Silver (144.72M rows)
+                                                  └── Gold   (5 analytical tables)
 ```
 
----
-
-## 6. Quy trình Làm việc Nhóm trên Git & Prompt AI Song song
-
-1. **Không push trực tiếp lên nhánh `main`** (trừ bước khởi tạo/cập nhật hợp đồng chung).
-2. Mỗi thành viên tạo nhánh riêng theo cú pháp:
-   - `feat/chinh-<ten-task>` (Ví dụ: `feat/chinh-k8s-infra`)
-   - `feat/dang-<ten-task>` (Ví dụ: `feat/dang-spark-etl`)
-   - `feat/tuan-<ten-task>` (Ví dụ: `feat/tuan-trino-queries`)
-3. **Quy tắc dùng AI hỗ trợ code (Bắt buộc):**
-   - Trước khi yêu cầu AI viết bất kỳ file code hoặc YAML nào, luôn đính kèm hoặc trỏ AI đọc [docs/INTERFACE_CONTRACT.md](docs/INTERFACE_CONTRACT.md) (và [docs/data_cleaning_policy.md](docs/data_cleaning_policy.md) nếu viết ETL).
-   - Xem sẵn mẫu Prompt Header cho Đăng và Tuấn ở **Mục 6** trong [INTERFACE_CONTRACT.md](docs/INTERFACE_CONTRACT.md).
-4. Sau khi hoàn thành task và kiểm thử ổn, tạo **Pull Request (PR)** vào `main` và tag ít nhất 1 thành viên khác review trước khi merge.
+| Layer | Location / Tables | Volume & Scale | Key Processing |
+| :--- | :--- | :--- | :--- |
+| **Raw** | `s3a://raw/noaa/original/` & `csv/` | **51.33 GB** (`13,997` original CSVs + `30` `.csv.gz`) | Retains untouched source files alongside 8-column compacted staging + `isd-history.csv` |
+| **Silver** | `iceberg.silver.weather_observations`, `stations` | **144.72M rows**, `1.33 GB` (`120` Parquet files) | Drops `SOD/SOM` (`12,454`) & duplicates (`3.86M`), enforces QC flags & physical bounds, joins `geohash_4` / `region` |
+| **Gold** | `station_monthly_stats`, `seasonal_regional_stats`, `station_climatology_baseline`, `station_anomalies`, `extreme_events_summary` | **5 tables** (`160` to `160,655` rows) | Computes `>= 5`-year station-month climatology baselines, Z-scores (`155,788` valid, `3,590` anomalies), and extreme flags |
 
 ---
 
-## 7. Danh mục Phân tích, Thực nghiệm & Lộ trình 8 Tuần
+## Benchmark & Evaluation Results (50 GB / 10-Year Dataset)
 
-### 7.1. Mandatory Analytics (5 bài toán phân tích)
-1. Độ phủ trạm quan trắc theo thời gian; phân phối nhiệt độ và lượng mưa.
-2. Thống kê theo mùa (`DJF/MAM/JJA/SON`) và so sánh giữa các khu vực địa lý (`region`).
-3. Thống kê tần suất các hiện tượng nhiệt độ cực đoan, gió mạnh và mưa lớn (dựa trên dữ liệu đạt chuẩn cờ chất lượng).
-4. Phát hiện dị thường tại cấp độ trạm đo (`Station-level anomalies` bằng Z-score) so với đường cơ sở lịch sử theo mùa/tháng.
-5. Truy vấn và trực quan hóa kết hợp cả 2 chiều Không gian và Thời gian (Spatio-temporal visualization).
+All experiments and mandatory analytics queries were executed on the **2015–2024** dataset (`144.72M` curated Silver rows). Verified CSV outputs and query execution plans live under [docs/experiment_results/](docs/experiment_results/).
 
-### 7.2. System Experiments (5 kịch bản thực nghiệm)
-1. **Storage Format:** So sánh `Raw` vs `Parquet` vs `Iceberg` (Dung lượng, thời gian ETL, Scan throughput, Query latency).
-2. **Partitioning:** So sánh `year/month` vs `year/month/region` vs `year/month/geohash_prefix` vs `over-partitioned`; phân tích `EXPLAIN ANALYZE`, số file/bytes quét và hiện tượng **Over-partitioning**.
-3. **Scale-out:** Chạy tác vụ tổng hợp thời gian lớn trên `1 → 2 → 4` Spark executors (Đo Runtime, Throughput, Speedup, CPU/RAM).
-4. **Data Scale:** Lặp lại thực nghiệm với quy mô dữ liệu tăng dần (`5 GB → 20 GB → 50 GB`).
-5. **Fault Tolerance:** Chủ động xóa (`kubectl delete pod`) 1 Spark executor khi đang chạy job nặng; thu thập Spark UI DAG stages retry, thời gian phục hồi và xác minh tính nhất quán dữ liệu Iceberg.
+| Experiment / Suite | Key Measured Findings | Verified Output |
+| :--- | :--- | :--- |
+| **1. Storage Format Comparison** | `raw_csv`: `47.33s` (`1.38 GB`, 30 files) \| `plain_parquet`: `47.34s` (`1.19 GB`, 1,297 files) \| **`iceberg`: `7.11s`** (`1.33 GB`, 120 files, **`20.37M rows/s`**, **~6.7× faster**) | [01_storage_comparison.csv](docs/experiment_results/01_storage_comparison.csv) |
+| **2. Partitioning Strategy (`2023`)** | `ym` (`12` files, `23.0s`) \| **`ym_region` (`48` files, `3.64 MB` avg, `15.4s` build, `3.23s` Trino)** \| `ym_spatial` (`430` files) \| `overpartitioned` (`7,653` files, `30.5 KB` avg, `197.1s` build, `682` Trino splits) | [02_partitioning_benchmark.csv](docs/experiment_results/02_partitioning_benchmark.csv) |
+| **3. Spark Scale-Out (`1 → 2 → 4`)** | `1 exec`: `20.38s` (`7.10M/s`) → **`2 exec`: `17.52s` (`1.163×`, `8.26M/s`)** → `4 exec`: `19.43s` (`1.049×`, single-host MinIO/SSD I/O bottleneck) | [03_scale_out.csv](docs/experiment_results/03_scale_out.csv) |
+| **4. Data Volume Scaling (`4 exec`)** | `5 GB` (`13.64M`): `10.90s` → `20 GB` (`55.64M`): `14.11s` → **`50 GB` (`144.72M`): `19.79s`** (`7.31M/s`; **10.6×** rows in **1.8×** runtime) | [04_data_scale.csv](docs/experiment_results/04_data_scale.csv) |
+| **5. Fault Tolerance (Pod Kill)** | Live termination of `exec-1` mid-job: `baseline` `31.47s` → `fault_injected` `36.78s` (**+5.31s** recovery); **100% row (`144,716,640`) & checksum (`1070593719.6`) match** | [05_fault_tolerance.csv](docs/experiment_results/05_fault_tolerance.csv) |
+| **Data Quality & Layer Verification** | `TMP` `94.33%`, `DEW` `92.99%`, `WIND` `91.22%`, `SLP` `43.94%`, `PRECIP` `23.68%` valid; **0** duplicates, orphans, bounds errors, or row mismatches | [data_quality_report.md](docs/data_quality_report.md) |
+| **Trino 5 Mandatory SQL Suite** | `01_coverage`: `195.87s` \| `02_seasonal`: `98.25s` \| `03_extremes`: `75.33s` \| `04_anomalies`: `4.76s` \| `05_map`: `9.03s` (`5/5 OK`) | [trino_mandatory_queries_latency.csv](docs/experiment_results/trino_mandatory_queries_latency.csv) |
 
-### 7.3. Milestones (Lộ trình 8 Tuần)
-- [x] **Tuần 1:** Chốt đề tài, khảo sát NOAA ISD & `isd-history.csv`, khóa `INTERFACE_CONTRACT.md`, `architecture_decisions.md`, `data_cleaning_policy.md` & chuẩn bị repo.
-- [x] **Tuần 2:** Cấu hình WSL2 + ổ đĩa lưu trữ, dựng cụm Kind K8s (`1+4`), MinIO, Postgres + Iceberg REST Catalog & RBAC cho Spark on K8s.
-- [x] **Tuần 3:** Xây dựng & chạy K8s Ingestion Jobs tải `isd-history.csv`, `.csv.gz` 8 cột và nguyên bản 13.997 file CSV gốc (~50 GB, 10 năm `2015–2024`) lên MinIO `s3a://raw/`.
-- [x] **Tuần 4:** Chạy Spark ETL (`raw_to_parquet.py`, `raw_to_iceberg.py`) tạo `iceberg.silver.*` (**144.716.640 dòng sạch**) và xuất Data Quality Report.
-- [x] **Tuần 5:** Tạo 4 bảng thử nghiệm Partitioning (`iceberg.exp.*`) và chạy Spark Analytics tạo 5 bảng `iceberg.gold.*` (với baseline 5 năm & 155.788 Z-score).
-- [x] **Tuần 6:** Triển khai Trino & Superset trên K8s, hoàn thiện 5 truy vấn SQL bắt buộc, dựng Dashboard Spatio-Temporal (Carto Deck.gl) & kiểm thử End-to-End.
-- [x] **Tuần 7:** Chạy đủ 5 kịch bản Benchmarks (Storage, Partitioning + `EXPLAIN ANALYZE`, Scale-out `1→2→4`, Data Scale `5→20→50 GB`, Fault Tolerance `kubectl delete pod`).
-- [ ] **Tuần 8:** Hoàn thiện báo cáo kỹ thuật, slide & tập duyệt Demo 15 phút (đã hoàn tất sơ đồ kiến trúc `docs/architecture_diagram.png` và 6 biểu đồ thực nghiệm PNG).
+### Visual Summary
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/experiment_results/charts/01_storage_comparison.png" alt="Storage Format Comparison" /></td>
+    <td width="50%"><img src="docs/experiment_results/charts/02_partitioning_comparison.png" alt="Iceberg Partitioning Layouts" /></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/experiment_results/charts/03_scale_out.png" alt="Spark Scale-Out Benchmark" /></td>
+    <td width="50%"><img src="docs/experiment_results/charts/04_data_scale.png" alt="Data Volume Scaling" /></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/experiment_results/charts/05_fault_tolerance.png" alt="Spark Fault Tolerance" /></td>
+    <td width="50%"><img src="docs/experiment_results/charts/06_trino_queries_and_dq.png" alt="Trino Latency & Data Quality" /></td>
+  </tr>
+</table>
+
+> Regenerate `docs/architecture_diagram.png` and all six PNG charts directly from the experiment CSVs using `python docs/generate_visuals.py`.
 
 ---
 
-## 8. Chạy pipeline Ingestion & Silver ETL (Đăng)
+## Getting Started
 
-### 8.1. Ingestion NOAA
+### Prerequisites
 
-Build image và nạp vào Kind, sau đó chạy Job mẫu năm 2023:
+- **Tools:** Docker Desktop, `kind`, `kubectl`, Windows PowerShell (or Git Bash for `.sh` benchmark scripts).
+- **Recommended Hardware:** 8+ CPU cores, **24 GB host RAM** (allocate **16 GB RAM** to WSL2 via [k8s/kind/wslconfig.example](k8s/kind/wslconfig.example)), and **>= 120 GB free disk** (persistent volumes mount to `D:\noaa-bigdata-storage`).
 
-```bash
+### 1. Provision Kubernetes Cluster & Core Services
+
+Deploys the `1 + 4` Kind cluster, MinIO (`raw`, `benchmarks`, `warehouse` buckets), PostgreSQL 16, Iceberg REST Catalog, and the `spark-client` pod:
+
+```powershell
+.\k8s\deploy-infra.ps1
+```
+
+### 2. Build & Run NOAA Ingestion
+
+Ingests `isd-history.csv`, per-year compacted `.csv.gz` archives (`--max-source-gb 5` for 5 GB/year; omit for full-year ingestion), and original per-station CSVs:
+
+```powershell
 docker build -t noaa-ingestion:latest ingestion/
 kind load docker-image noaa-ingestion:latest --name noaa-cluster
 kubectl apply -f k8s/ingestion/job.yaml
 kubectl -n noaa-platform logs -f job/noaa-ingestion-2023
 ```
 
-Job đọc trực tiếp các CSV trạm từ bucket NOAA NODD công khai, lưu manifest bất
-biến (object key, ETag, kích thước) tại `s3a://raw/noaa/archives/`, chuẩn hóa các
-header khác nhau về schema ETL và gom thành object `.csv.gz` mục tiêu 96 MB tại
-`s3a://raw/noaa/csv/year=<YYYY>/`. Marker `_SUCCESS` chỉ được ghi sau khi mọi
-part đã upload thành công. Manifest mẫu giới hạn nguồn ở 5 GB bằng
-`--max-source-gb 5`; bỏ tham số này để ingest toàn bộ năm. Chạy lại năm đã hoàn
-tất sẽ tự bỏ qua, còn `--force` tạo lại các part.
+### 3. Run Spark Silver ETL & Layer Verification
 
-### 8.2. Spark ETL
-
-Image Spark phải có ba package tương thích với stack đã khóa:
-
-```text
-org.apache.iceberg:iceberg-spark-runtime-3.5_2.12:1.6.1
-org.apache.iceberg:iceberg-aws-bundle:1.6.1
-org.apache.hadoop:hadoop-aws:3.3.4
-```
-
-Chạy lần lượt hai job (các biến AWS lấy từ `minio-secret` khi chạy trên K8s):
+Run the Parquet baseline and Iceberg Silver pipelines (packaged with Iceberg `1.6.1` + `hadoop-aws:3.3.4`), then verify cross-layer invariants:
 
 ```bash
-spark-submit spark-jobs/etl/raw_to_parquet.py --start-year 2005 --end-year 2024
-spark-submit spark-jobs/etl/raw_to_iceberg.py --start-year 2005 --end-year 2024
+spark-submit spark-jobs/etl/raw_to_parquet.py --start-year 2015 --end-year 2024
+spark-submit spark-jobs/etl/raw_to_iceberg.py --start-year 2015 --end-year 2024
+spark-submit spark-jobs/etl/verify_layers.py
 ```
 
-Job Parquet ghi theo `obs_year/obs_month` vào
-`s3a://benchmarks/parquet/weather_observations/`. Job Iceberg tạo đúng hai bảng
-`iceberg.silver.stations` và `iceberg.silver.weather_observations`, đồng thời
-ghi `docs/experiment_results/data_quality_summary.csv` và
-`docs/data_quality_report.md`. Khi chạy driver trong pod, mount thư mục `docs/`
-vào persistent volume hoặc truyền `--dq-csv`/`--dq-markdown` tới đường dẫn đã
-mount để giữ hai artifact sau khi pod kết thúc.
+### 4. Build Gold Analytics & Partitioning Tables
+
+Generate the 5 Gold analytical tables (requiring `>= 5` baseline years per station-month) and the 4 `iceberg.exp.*` partitioning experiment tables:
+
+```powershell
+.\spark-jobs\analytics\run_seasonal_anomalies.ps1
+.\spark-jobs\experiments\run_partition_layouts.ps1
+```
+
+### 5. Deploy Trino & Apache Superset
+
+Deploy Trino 464, Superset 4.0.2, import the prebuilt dashboard bundle, and optionally execute the 5 mandatory Trino benchmark queries:
+
+```powershell
+.\k8s\deploy-serving.ps1
+.\serving-analytics\dashboard_exports\import_dashboard.ps1
+.\serving-analytics\run_trino_benchmarks.ps1
+```
+
+| Service | Local Endpoint | Notes |
+| :--- | :--- | :--- |
+| **MinIO Console** | `http://localhost:19001` | Object storage UI (`raw`, `benchmarks`, `warehouse`) |
+| **Iceberg REST Catalog** | `http://localhost:18181` | Iceberg metadata REST endpoint backed by PostgreSQL |
+| **Trino Web UI** | `http://localhost:18080` | Distributed SQL coordinator & query monitoring |
+| **Apache Superset** | `http://localhost:18088` | Interactive spatio-temporal weather & anomaly dashboard |
+
+### 6. Run Automated System Benchmarks
+
+> **Tip:** Before running full 50 GB Spark benchmarks on a 16 GB WSL2 host, scale `trino` and `superset` down to `0` replicas to free memory for Spark executors. Pass `--smoke` to validate any script end-to-end in seconds using lightweight synthetic/smoke datasets.
+
+```bash
+bash benchmarks/01_storage_comparison.sh
+bash benchmarks/02_partitioning_benchmark.sh
+bash benchmarks/03_scale_out_test.sh
+bash benchmarks/04_data_scale_test.sh
+bash benchmarks/05_fault_tolerance_test.sh
+```
 
 ---
 
-## 9. Kết quả Thực nghiệm 50 GB (2015–2024)
+## Repository Structure
 
-> Tái tạo toàn bộ sơ đồ & biểu đồ từ các file CSV thực nghiệm bằng lệnh:
-> ```bash
-> python docs/generate_visuals.py
-> ```
+```text
+Noaa-Weather-Bigdata-Platform/
+├── benchmarks/                 # Automated Bash runners for Experiments 1–5 (supports --smoke)
+├── docs/                       # Architecture ADRs, data contracts, DQ reports, benchmark CSVs & charts
+├── ingestion/                  # Python 3.12 S3 downloader, .csv.gz compactor & original CSV archiver
+├── k8s/                        # Kind config, RBAC, MinIO, Postgres, Iceberg REST, Spark, Trino & Superset manifests
+├── serving-analytics/          # 5 mandatory Trino SQL queries, EXPLAIN ANALYZE & Superset dashboard bundle
+├── spark-jobs/
+│   ├── common/                 # Shared SparkSession/S3A config, DDLs, spatial Geohash helpers & parsers
+│   ├── etl/                    # Raw -> Parquet/Iceberg Silver ETL & cross-layer integrity checks
+│   ├── analytics/              # Gold monthly, seasonal, climatology baseline, Z-score & extreme aggregations
+│   └── experiments/            # Partitioning layouts & benchmark workloads
+└── tests/                      # Unit tests for NOAA parsing, QC flags & spatial/temporal transformations
+```
 
-### 9.1. Quy mô dữ liệu & Kiểm chứng các tầng
-| Hạng mục | Số liệu thực tế đo được | Tài liệu chi tiết |
-| :--- | :--- | :--- |
-| **Nguồn gốc nguyên bản (`raw/noaa/original/`)** | **49,97 GB** (**13.997 file CSV**, 10 năm `2015–2024`) | `ingestion/archive_raw_originals.py` |
-| **MinIO Bucket `raw` / Tổng MinIO** | **51,33 GB** (`raw`) / **55,92 GB** (tổng 3 buckets) | MinIO `s3://raw/` & `s3://warehouse/` |
-| **Raw rows → Silver sạch** | **149.859.174** → **144.716.640 dòng** (`0` chênh lệch, `0` trùng, `0` mồ côi) | [data_quality_report.md](docs/data_quality_report.md), [layer_verification_summary.csv](docs/experiment_results/layer_verification_summary.csv) |
-| **Gold `station_anomalies` (baseline ≥ 5 năm)** | **156.397 dòng** (**155.788 Z-score khác NULL**, **3.590 bất thường `\|Z\| ≥ 2.0`**) | [gold_analytics_summary.csv](docs/experiment_results/gold_analytics_summary.csv) |
+---
 
-### 9.2. Tổng hợp 5 System Benchmarks & Trino SQL
-| Thực nghiệm | Kết quả chính (dữ liệu 10 năm / 50 GB nguồn) | CSV / Biểu đồ |
-| :--- | :--- | :--- |
-| **Exp 1 — Storage Format** | `raw_csv`: 47,33s (1.383 MB) \| `plain_parquet`: 47,34s (1.297 files) \| **`iceberg`: 7,11s** (120 files, **20,37M rows/s**, nhanh gấp **~6,7×**) | [01_storage_comparison.csv](docs/experiment_results/01_storage_comparison.csv) |
-| **Exp 2 — Partitioning (2023)** | `ym`: 12 files (23,0s) \| `ym_region`: 48 files (15,4s) \| `ym_spatial`: 430 files \| **`overpartitioned`: 7.653 files** (30,5 KB/file, build 197,1s) | [partition_layout_stats.csv](docs/experiment_results/partition_layout_stats.csv), [trino_partition_explain_summary.csv](docs/experiment_results/trino_partition_explain_summary.csv) |
-| **Exp 3 — Scale-Out (`1→2→4`)** | 1 exec: 20,38s \| 2 exec: **17,52s (`1,163×`)** \| 4 exec: 19,43s (`1,049×` — chạm nghẽn I/O đọc chung 1 MinIO trên 1 máy) | [03_scale_out.csv](docs/experiment_results/03_scale_out.csv) |
-| **Exp 4 — Data Scale (`5→20→50 GB`)** | `5 GB` (13,64M): 10,90s → `20 GB` (55,64M): 14,11s → **`50 GB` (144,72M): 19,79s** (`10,6×` dữ liệu chỉ tăng `1,8×` thời gian) | [04_data_scale.csv](docs/experiment_results/04_data_scale.csv) |
-| **Exp 5 — Fault Tolerance** | Kill pod `exec-1` giữa chừng: `baseline` 31,47s → `fault_injected` 36,78s (+5,31s phục hồi); khớp **144.716.640 dòng** & checksum **`1070593719.6`** | [05_fault_tolerance.csv](docs/experiment_results/05_fault_tolerance.csv) |
-| **Trino 5 Mandatory SQL (144,7M dòng)** | `01_coverage`: 195,87s \| `02_seasonal`: 98,25s \| `03_extremes`: 75,33s \| `04_anomalies`: 4,76s \| `05_map`: 9,03s (5/5 `OK`) | [trino_mandatory_queries_latency.csv](docs/experiment_results/trino_mandatory_queries_latency.csv) |
+## Documentation
 
-![Experiment 1 - Storage Comparison](docs/experiment_results/charts/01_storage_comparison.png)
-![Experiment 2 - Partitioning Layouts](docs/experiment_results/charts/02_partitioning_comparison.png)
-![Experiment 3 - Spark Scale-Out](docs/experiment_results/charts/03_scale_out.png)
-![Experiment 4 - Data Scale](docs/experiment_results/charts/04_data_scale.png)
-![Experiment 5 - Fault Tolerance](docs/experiment_results/charts/05_fault_tolerance.png)
-![Trino SQL & Data Quality](docs/experiment_results/charts/06_trino_queries_and_dq.png)
+- [docs/architecture_decisions.md](docs/architecture_decisions.md) — Architectural Decision Records (ADRs) and resource trade-offs
+- [docs/INTERFACE_CONTRACT.md](docs/INTERFACE_CONTRACT.md) — Software versions, S3A paths, Iceberg schemas, and calculation contracts
+- [docs/data_cleaning_policy.md](docs/data_cleaning_policy.md) — NOAA composite field parsing, missing sentinels, QC flags, and physical bounds
+- [docs/data_quality_report.md](docs/data_quality_report.md) — 10-year row reconciliation (`149.86M → 144.72M`) and per-field validity stats
+- [docs/experiment_results/](docs/experiment_results/) — Raw benchmark CSVs, Trino/Spark `EXPLAIN ANALYZE` plans, and charts
+
+---
+
+## Contributing
+
+Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) for the branching workflow, engineering contracts, and pre-PR validation steps.
+
+---
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
+
+---
+
+## Authors
+
+- **Nguyễn Hữu Chính**
+- **Đỗ Hải Đăng**
+- **Vũ Hoàng Tuấn**
